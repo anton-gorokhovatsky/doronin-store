@@ -1,0 +1,12 @@
+@font-face {
+  font-family: DrukTextWideTT;
+  src: url(/fonts/medium.woff2) format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: DrukTextWideTT;
+  src: url(/fonts/bold.woff2) format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
