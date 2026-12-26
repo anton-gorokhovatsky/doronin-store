@@ -26,7 +26,7 @@ const slugs = [
 ]
 
 test('Все прежние адреса открываются с главной и ведут обратно', () => {
-  const routes = ['/return', '/oferta', '/shipping-payment', '/policy', ...slugs.map(s => '/tproduct/' + s)]
+  const routes = ['/return', '/oferta', '/shipping-payment', '/policy', '/consent', ...slugs.map(s => '/tproduct/' + s)]
   assert.equal(pages.size, routes.length + 1)
   assert.equal(products.length, byId.size)
   assert.equal(home.match(/<article /g).length, slugs.length)

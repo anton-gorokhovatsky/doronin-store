@@ -14,7 +14,7 @@ const deployed = pagesSite(original)
 const missing = missingPage(original)
 const pages = [...deployed, ['404.html', missing]]
 const origin = 'https://anton-gorokhovatsky.github.io'
-const documents = ['oferta', 'policy', 'return', 'shipping-payment']
+const documents = ['consent', 'oferta', 'policy', 'return', 'shipping-payment']
 const main = html => html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)[1]
 function heading(html) {
   const headings = [...main(html).matchAll(/<h1\b[^>]*>(.*?)<\/h1>/g)]
@@ -36,24 +36,32 @@ test('На Pages сохранены прежние точки входа, лок
     for (const slug of documents) {
       const source = original.get(pagePath(slug))
       assert.ok(docs[slug].html.includes('<h1>' + docs[slug].title + '</h1>'), slug)
-      assert.ok(html.includes('href="' + homePath + slug + '/">' + docs[slug].title + '</a>'), slug)
+      if (slug !== 'consent') assert.ok(html.includes('href="' + homePath + slug + '/">' + docs[slug].title + '</a>'), slug)
+      assert.equal(docs[slug].title, heading(source), slug)
+      assert.equal(docs[slug].html, main(source).replace(/href="(\/[a-z-]+)"/g, 'href="$1/"'), slug)
+      assert.doesNotMatch(docs[slug].html, /{{|}}|\]\(\/|Платить\s+на\s+сайте\s+не\s+нужно/)
       if (slug === 'shipping-payment') {
-        assert.equal(docs[slug].title, heading(deployed.get(pagePath(slug))))
         assert.match(docs[slug].html, /«Оставить заявку»/)
         assert.match(docs[slug].html, /Менеджер проверит наличие вещей/)
-        assert.doesNotMatch(docs[slug].html, /Платить\s+на\s+сайте\s+не\s+нужно/)
         assert.match(docs[slug].html, /Яндекс Маркета/)
-      } else {
-        assert.equal(docs[slug].title, heading(source), slug)
-        const expected = slug === 'oferta'
-          ? main(source).replaceAll('«Оплата и доставка»', '«Заявка и доставка»')
-          : main(source)
-        assert.equal(docs[slug].html, expected, slug)
-        if (slug === 'oferta') assert.equal(expected.split('«Заявка и доставка»').length, 3)
       }
       if (route === pagePath(slug)) assert.ok(main(html).includes(docs[slug].html), slug)
     }
   }
+})
+
+test('Срок возврата общий для оферты и памятки, согласие читается отдельно от политики', () => {
+  const doc = slug => main(deployed.get(pagePath(slug))).replaceAll('\u00a0',' ')
+  for (const slug of ['return','oferta']) {
+    assert.match(doc(slug),/не позднее чем через десять дней со дня, когда вы потребовали возврата денег/)
+    assert.doesNotMatch(doc(slug),/рабочих дней|Номер банковской карты|оплачен картой на сайте/)
+  }
+  assert.ok(doc('oferta').includes('href="' + homePath + 'return/"'))
+  assert.ok(doc('policy').includes('href="' + homePath + 'consent/"'))
+  assert.ok(doc('consent').includes('href="' + homePath + 'policy/"'))
+  assert.ok(doc('consent').includes('mailto:' + email))
+  assert.match(doc('policy'), /30 полных суток/)
+  assert.match(doc('policy'), /истории версий/)
 })
 
 test('В «Возврате» один заголовок, без повторного подзаголовка', () => {
@@ -111,8 +119,8 @@ test('В конце подвала за почтой следует тексто
   for (const [route, html] of pages) {
     const footer = html.match(/<footer>([\s\S]*?)<\/footer>/)[1]
     assert.equal((html.match(/<ag-signature\b/g) || []).length, 1)
-    assert.ok(footer.includes('href="mailto:' + email + '"'))
-    const signature = footer.match(/href="mailto:[^"]+">[^<]+<\/a>\s*<ag-signature\b[^>]*>(.*?)<\/ag-signature>\s*<\/nav>\s*$/s)?.[1]
+    assert.ok(footer.includes('<a href="mailto:' + email + '" title="' + email + '">Написать письмо</a>'), route)
+    const signature = footer.match(/href="mailto:[^"]+"[^>]*>Написать письмо<\/a>\s*<ag-signature\b[^>]*>(.*?)<\/ag-signature>\s*<\/nav>\s*$/s)?.[1]
     assert.match(signature, /^\s*<a\b[^>]*>[^<]+<\/a>\s*$/, route)
     assert.ok(signature.includes('href="' + author + '"'), route)
     assert.ok(signature.includes('rel="author"'), route)

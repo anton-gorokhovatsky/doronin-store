@@ -22,7 +22,8 @@ export function receiver(id){
     'const STOCK='+JSON.stringify(stock,null,1),
     invalidFields.toString(),
     readFileSync(new URL('../backend/Requests.gs',import.meta.url),'utf8'),
-    readFileSync(new URL('../backend/Telegram.gs',import.meta.url),'utf8')
+    readFileSync(new URL('../backend/Telegram.gs',import.meta.url),'utf8'),
+    readFileSync(new URL('../backend/Retention.gs',import.meta.url),'utf8')
   ].join('\n\n')
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){

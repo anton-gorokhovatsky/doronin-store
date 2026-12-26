@@ -3,8 +3,23 @@ import { escape, ticker, card, cart, detail, footer, email } from './components.
 import { products, shirtPrint } from './data/catalog.js'
 import { homePath, pagePath, productName, productPath } from './scripts/model.js'
 
-const documents = ['return', 'oferta', 'shipping-payment', 'policy'].map(slug => {
+// Shared facts for each independently readable document.
+const terms = {
+  email,
+  seller: 'ИП Доронин Виктор Викторович',
+  ogrnip: '325344300081450',
+  inn: '344406202270',
+  refund: 'Мы вернём деньги не позднее чем через десять дней со дня, когда вы потребовали возврата денег.',
+  processing: 'Форма передаёт заявку в Google Apps Script. Скрипт записывает её в закрытую Google Таблицу и отправляет через бота в Telegram номер заявки, список товаров, сумму и ссылку на запись. Имя, телефон, электронная почта, адрес и имя пользователя в Telegram в уведомление не входят.',
+}
+
+export const documentSlugs = ['shipping-payment', 'return', 'oferta', 'policy', 'consent']
+const documents = documentSlugs.map(slug => {
   const text = readFileSync(new URL('./data/' + slug + '.md', import.meta.url), 'utf8')
+    .replace(/{{(\w+)}}/g, (_, key) => {
+      if (!Object.hasOwn(terms, key)) throw Error('Unknown document term ' + key)
+      return terms[key]
+    })
   const [header, ...sections] = text.trim().split(/\n## /)
   const [title, ...intro] = header.slice(2).trim().split('\n')
   return { slug, title, intro: intro.join('\n').trim(), sections }
@@ -12,7 +27,11 @@ const documents = ['return', 'oferta', 'shipping-payment', 'policy'].map(slug =>
 
 function paragraphs(text) {
   return text.trim().split(/\n{2,}/).map(part => {
-    const lines = escape(part).replaceAll(email, `<a href="mailto:${email}">${email}</a>`).split('\n')
+    const lines = escape(part).replaceAll(email, `<a href="mailto:${email}">${email}</a>`)
+      .replace(/\[([^\]]+)\]\(\/([a-z-]+)\/\)/g, (_, text, slug) => {
+        if (!documentSlugs.includes(slug)) throw Error('Unknown document ' + slug)
+        return `<a href="${pagePath(slug)}">${text}</a>`
+      }).split('\n')
     if (lines.every(line => line.startsWith('- '))) {
       return '<ul>' + lines.map(line => `<li>${line.slice(2)}</li>`).join('') + '</ul>'
     }

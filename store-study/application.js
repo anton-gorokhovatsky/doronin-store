@@ -10,7 +10,7 @@ const fields=[
   ['name','Как к вам обращаться?','text','name'],
   ['phone','Телефон с кодом страны','tel','tel'],
   ['email','Электронная почта','email','email'],
-  ['telegram','Имя в Telegram','text','off',true],
+  ['telegram','Имя пользователя в Telegram','text','off',true],
   ['delivery','Город и адрес пункта выдачи Яндекс Маркета','textarea','off'],
   ['promo','Промокод','text','off',true],
 ]
@@ -26,6 +26,7 @@ function control([name,label,type,auto,optional]){
 }
 
 export function application({basket,heading,home,receiver,getCart,complete,showCart}){
+  const testForm=basket.hasAttribute('data-test-form')
   const summary=basket.querySelector('.basket-content')
   const live=basket.querySelector('#status')
   const panel=document.createElement('div')
@@ -56,12 +57,14 @@ export function application({basket,heading,home,receiver,getCart,complete,showC
     reveal(target.closest('.basket-content').querySelector('.total'),-6)
   }
   function showReceipt(id){
-    panel.innerHTML=heading('Заявка отправлена','request','Закрыть')+`
+    const title=testForm?'Тестовая заявка отправлена':'Заявка отправлена'
+    const note=testForm?'':'Менеджер свяжется с вами, чтобы уточнить детали заказа.'
+    panel.innerHTML=heading(title,'request','Закрыть')+`
       <p class="receipt">Номер заявки <strong>${id}</strong></p>
-      <p>Менеджер свяжется с вами, чтобы уточнить детали заказа.</p>
+      ${note?`<p>${note}</p>`:''}
       <button class="primary" data-close><span>Продолжить выбор</span></button>`
     activate()
-    live.textContent='Заявка отправлена. Номер заявки '+id+'. Менеджер свяжется с вами.'
+    live.textContent=title+'. Номер заявки '+id+'. '+note
     receipt=id
   }
   function start(){
@@ -77,13 +80,17 @@ export function application({basket,heading,home,receiver,getCart,complete,showC
     panel.innerHTML=heading('Заявка','request','Закрыть форму')+`
       <div class="review"><button type="button" class="under" data-return-cart><span>К корзине</span></button><p class="total"></p></div>
       <form novalidate method="post">
+        ${testForm?'<p class="notice">В этой форме указывайте только вымышленные данные.</p>':''}
         ${fields.map(control).join('')}
         <input hidden name="website" autocomplete="off" tabindex="-1">
-        <p class="notice">Менеджер свяжется с вами и уточнит сумму с учётом доставки.</p>
+        ${testForm?'':'<p class="notice">Менеджер свяжется с вами и уточнит сумму с учётом доставки.</p>'}
         <div class="consent"><input type="checkbox" id="consent" name="consent" required aria-describedby="error-consent">
           <label for="consent">Даю согласие на обработку персональных данных</label>
           <p class="issue" id="error-consent"></p>
-          <a href="${home}policy/" target="_blank" rel="noopener">Политика конфиденциальности</a>
+          <div class="consent-links">
+            <a href="${home}consent/" target="_blank" rel="noopener">Текст согласия</a>
+            <a href="${home}policy/" target="_blank" rel="noopener">Политика конфиденциальности</a>
+          </div>
         </div>
         <p class="issue problem" role="alert" tabindex="-1"></p>
         <button class="primary" type="submit"><span>${confirmLabel}</span></button>
@@ -151,7 +158,7 @@ export function application({basket,heading,home,receiver,getCart,complete,showC
       data.phone=data.phone.replace(/[‐‑‒–—−]/g,'-').replace(/\s/g,' ')
       data.consent=form.elements.consent.checked
       const issues=invalidFields(data)
-      if(!data.consent)issues.consent='Для отправки заявки нужно ваше согласие.'
+      if(!data.consent)issues.consent='Чтобы отправить заявку, подтвердите согласие на обработку данных.'
       for(const el of form.querySelectorAll('input:not([hidden]),textarea'))report(el,issues[el.name]||'')
       const invalid=form.querySelector('[aria-invalid=true]')
       problem.textContent=''
@@ -187,8 +194,8 @@ export function application({basket,heading,home,receiver,getCart,complete,showC
         return
       }
       if(basket.open&&reviewed!==cartFingerprint(getCart()))return back(changed)
-      if(reply?.status==='check')return back('Не удалось проверить товары и цены. Обновите страницу и проверьте корзину. Контакты придётся ввести заново.')
-      problem.textContent=reply?.status==='invalid'?'Проверьте данные в заявке и попробуйте ещё раз.':retry
+      if(reply?.status==='check')return back('Не удалось проверить товары и цены. Обновите страницу и проверьте корзину. Форму придётся заполнить заново.')
+      problem.textContent=reply?.status==='invalid'?'Проверьте данные в заявке и попробуйте ещё раз.':retry
       if(basket.open)problem.focus()
     }
   }

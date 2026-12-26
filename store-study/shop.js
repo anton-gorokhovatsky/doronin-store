@@ -145,10 +145,10 @@ function catalog(){
     if(listTop&&$('.both .index'))$('.both .index').scrollTop=listTop
     movePhotos(before)
   }
+  // Use catalogue numbers for identity, visible order for placement.
+  if(pane==='both')$('.lines',main).style.setProperty('--share',set.length/order.length)
   main.querySelectorAll('.entry').forEach(el=>{
     const p=byId.get(el.dataset.id)
-    // Keep a product on its numbered line when another product is filtered out.
-    if(pane==='both')el.style.gridRow=number(p)
     purchase(p,$('.buy',el),false)
   })
   const mark=id=>main.querySelectorAll('[data-id]').forEach(n=>n.classList.toggle('match',n.dataset.id===id))
@@ -337,7 +337,7 @@ function populate(feedback=''){
       </div>
     </div>`
   }).join('')+(cart.length?`<p class="total">Итого <span>${price(total.price)}</span></p>
-    <p class="notice">Менеджер свяжется с вами и уточнит детали заказа.</p>`:'<p class="empty">Корзина пуста</p>')+
+    <p class="notice">${basket.hasAttribute('data-test-form')?'Сумма указана без учёта доставки.':'Менеджер свяжется с вами и уточнит детали заказа.'}</p>`:'<p class="empty">Корзина пуста</p>')+
     `<p class="issue">${warning}</p>`+(cart.length?
       '<button class="primary" data-apply><span>Оставить заявку</span></button><button class="under" data-close><span>Продолжить выбор</span></button>':
       '<button class="primary" data-close><span>Продолжить выбор</span></button>')
@@ -714,7 +714,7 @@ function restore(state){
   scrollTo(0,state.scroll||0)
   let focus
   if(state.sourceLink){
-    const block=state.fromDetails?$('#terms'):$('footer')
+    const block=state.fromDetails?$('#terms'):state.fromDocument?$('.document'):$('footer')
     if(block)focus=[...block.querySelectorAll('a')].find(link=>link.getAttribute('href')===state.sourceLink)
   }
   if(!focus&&state.focused){
@@ -759,7 +759,7 @@ function render(){
   $('.categories').setAttribute('aria-label',p?'Просмотр товара':'Каталог')
   if(p)detail(p,state)
   else if(doc?.html){
-    main.innerHTML=`<div class="document">${path==='/shipping-payment/'?'':'<p class="notice">На сайте можно оставить заявку. Условия оплаты и доставки уточнит менеджер.</p>'}${doc.html}</div>`
+    main.innerHTML=`<div class="document">${doc.html}</div>`
   }else if(isShop)catalog()
   else{
     document.title=notFound+' — '+brand
@@ -798,7 +798,8 @@ document.addEventListener('click',ev=>{
     if(!link.matches('[data-filter]')){scrollTo(0,0);main.focus({preventScroll:true})}
     return
   }
-  prev.sourceLink=link.closest('#terms,footer')?dest:null
+  prev.sourceLink=link.closest('#terms,footer,.document')?dest:null
+  prev.fromDocument=!!link.closest('.document')
   prev.fromDetails=!!link.closest('#terms')
   history.replaceState(prev,'')
   const sibling=link.hasAttribute('data-sibling')

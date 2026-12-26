@@ -1,5 +1,6 @@
 import { homePath, pagePath } from '../src/scripts/model.js'
 import { escape, email } from '../src/components.js'
+import { documentSlugs } from '../src/pages.js'
 import { order, caption, brand, pageInfo, notFound, price } from './content.js'
 
 const origin='https://anton-gorokhovatsky.github.io'
@@ -8,21 +9,14 @@ const signature='Доронин в деле'
 const author='https://gorokhovatsky.tech/?point=doronin'
 // The text-only credit uses the component's ordinary link. Loading the
 // animated mark solely to hide it would add a cross-origin dependency.
-function documentData(pages) {
-  return Object.fromEntries(['shipping-payment', 'return', 'oferta', 'policy'].map(slug => {
-    if(slug==='shipping-payment'){
-      const title='Заявка и доставка'
-      return [slug,{title,html:`<h1>${title}</h1>
-        <p>Добавьте вещи в корзину, нажмите «Оставить заявку» и укажите, как с вами связаться.</p>
-        <h2>Пункт выдачи</h2>
-        <p>Укажите город и адрес удобного вам пункта выдачи Яндекс Маркета.</p>
-        <h2>После отправки</h2>
-        <p>Менеджер проверит наличие вещей и свяжется с вами. Он уточнит стоимость и сроки доставки, назовёт итоговую сумму и расскажет, как оплатить заказ. Если вы указали промокод, менеджер его проверит.</p>
-        <p>Если остались вопросы, напишите нам на <a href="mailto:${email}">${email}</a>.</p>`}]
-    }
-    const html = pages.get(pagePath(slug)).match(/<main[^>]*>([\s\S]*?)<\/main>/)[1]
-    return [slug, {title: html.match(/<h1>(.*?)<\/h1>/)[1],
-      html:slug==='oferta'?html.replaceAll('«Оплата и доставка»','«Заявка и доставка»'):html}]
+function documentData(pages, preview=false) {
+  return Object.fromEntries(documentSlugs.map(slug => {
+    const source=pages.get(pagePath(slug)).match(/<main[^>]*>([\s\S]*?)<\/main>/)[1]
+    const html=source.replace(/href="([^"]+)"/g,(attr,url)=>{
+      const target=documentSlugs.find(key=>pagePath(key)===url)
+      return target?`href="${preview?'#/':homePath}${target}/"`:attr
+    })
+    return [slug,{title:html.match(/<h1>(.*?)<\/h1>/)[1],html}]
   }))
 }
 
@@ -63,7 +57,7 @@ function shell({assets, documents, entry = '', preview = false, missing = false,
   const info=pageInfo(path,product,doc)
   const home=preview?'#/':assets
   const errorPage=`<div class="missing"><span class="nr">404.</span><img src="${assets}images/tee/1-small.webp" alt=""><h1>${notFound}</h1><a class="primary" href="${home}"><span>К витрине</span></a></div>`
-  const links=Object.entries(documents).map(([k,d])=>`<a href="${home}${k}/">${d.title}</a>`).join(' ')
+  const links=Object.entries(documents).filter(([k])=>k!=='consent').map(([k,d])=>`<a href="${home}${k}/">${d.title}</a>`).join(' ')
   return `<!doctype html>
 <html lang="ru" data-assets="${assets}"${preview ? ' data-preview' : ''}${entry ? ` data-entry="${entry}"` : ''}><head>
 <meta charset="UTF-8">
@@ -90,10 +84,10 @@ ${style}
 <div class="tools"><button class="layout icon" aria-label="Список"></button><button class="bag icon" aria-haspopup="dialog"><span class="counter"></span></button></div>
 </header>
 <main id="main" tabindex="-1">${missing?errorPage:fallback(product,doc,home)}</main>
-<footer><nav><a class="sign" href="${home}" aria-label="${signature}. К витрине">${signature}</a> ${links} <a href="mailto:${email}">${email}</a>
+<footer><nav><a class="sign" href="${home}" aria-label="${signature}. К витрине">${signature}</a> ${links} <a href="mailto:${email}" title="${email}">Написать письмо</a>
 <ag-signature href="${author}" role-label="Дизайн и разработка"><a href="${author}" rel="author">Дизайн и разработка · Антон Гороховатский</a></ag-signature>
 </nav></footer>
-${missing?'':`<dialog id="basket" class="glass" aria-labelledby="basket-title"${!preview&&receiver?` data-receiver="${receiver}"`:''}>
+${missing?'':`<dialog id="basket" class="glass" aria-labelledby="basket-title"${!preview&&receiver?` data-receiver="${receiver}"`:''}${origin.endsWith('.github.io')?' data-test-form':''}>
 <div class="basket-content"></div>
 <div role="status" aria-atomic="true" class="sr" id="status"></div>
 </dialog>
@@ -108,7 +102,7 @@ export function previewPage(pages, css, js, theme) {
   return shell({
     preview: true,
     assets: '../public/',
-    documents: documentData(pages),
+    documents: documentData(pages,true),
     theme: `<script>${theme}</script>`,
     style: `<style>\n${css}</style>`,
     script: `<script>${js.replaceAll('</script>', '<\\/script>')}</script>`,

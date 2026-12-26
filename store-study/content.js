@@ -11,10 +11,11 @@ export const price=n=>n.toLocaleString('ru-RU')+' ₽'
 export const brand='Магазин мерча Виктора Доронина'
 export const notFound='Страница не найдена'
 const descriptions={
-  '/shipping-payment/':'Как оставить заявку и выбрать пункт выдачи Яндекс Маркета.',
+  '/shipping-payment/':'Как оставить заявку, указать адрес пункта выдачи Яндекс Маркета и узнать стоимость доставки.',
   '/return/':'Как вернуть товар и какие данные понадобятся.',
   '/oferta/':'Условия заказа, оплаты, доставки и возврата товаров.',
   '/policy/':'Какие данные собирает магазин и как их использует.',
+  '/consent/':'Какие данные нужны для рассмотрения заявки и как отозвать согласие на их обработку.',
 }
 export function pageInfo(path, product, doc){
   const photo=product||order.find(p=>rug(p))

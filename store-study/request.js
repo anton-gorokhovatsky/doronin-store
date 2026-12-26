@@ -12,10 +12,10 @@ export function invalidFields(data) {
     }
   }
   if(!issues.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)){
-    issues.email='Укажите почту в формате name@example.com.'
+    issues.email='Укажите адрес электронной почты в формате name@example.com.'
   }
   if(!issues.phone&&(!/^\+?[\d ()\u00a0.\-]+$/.test(data.phone)||!/^\d{7,15}$/.test(data.phone.replace(/\D/g,'')))){
-    issues.phone='Укажите номер с кодом страны, от 7 до 15 цифр.'
+    issues.phone='Укажите номер с кодом страны (от 7 до 15 цифр).'
   }
   return issues
 }
