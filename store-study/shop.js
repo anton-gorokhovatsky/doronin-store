@@ -1,4 +1,4 @@
-import {previewTurn,stopTurn,reveal} from './motion.js'
+import {bindTurn,previewTurn,stopTurn,reveal} from './motion.js'
 import {products,shirtPrint} from '../src/data/catalog.js'
 import {byId,available,parseCart,totals,changeCount,lineKey,cartStorageKey} from '../src/scripts/model.js'
 
@@ -74,8 +74,9 @@ function homeUrl({filter,view,zoom}){
 function stock(filter){
   return order.filter(p=>filter==='all'||(!rug(p)&&(!p.id.startsWith('tank-')||p.id==='tank-'+filter)))
 }
+const catalogFrames=new Map()
 const picture=p=>{
-  const frame=rug(p)?1:cover(p)
+  const frame=catalogFrames.get(p.id)??(rug(p)?1:cover(p))
   const alt=rug(p)?p.photos[0].split(' на борту')[0]:p.photos[frame]
   return `<div class="picture${rug(p)?' carpet':''}"><img src="${src(p,frame,true)}" draggable="false" alt="${e(alt)}"></div>`
 }
@@ -146,12 +147,15 @@ function catalog(){
   const mark=id=>main.querySelectorAll('[data-id]').forEach(n=>n.classList.toggle('match',n.dataset.id===id))
   for(const node of main.querySelectorAll('[data-id]')){
     const product=byId.get(node.dataset.id)
+    if(product.turntable){
+      bindTurn($('.picture',node),product,src,catalogFrames.get(product.id)??0,i=>catalogFrames.set(product.id,i))
+    }
     node.onpointerenter=ev=>{
       if(ev.pointerType!=='mouse')return
       mark(product.id)
       if(product.turntable){
         const photo=$('.item[data-id="'+product.id+'"] img')||$('.mini img',node)
-        previewTurn(photo,product,src)
+        previewTurn(photo,product,src,catalogFrames.get(product.id))
       }
     }
     node.onpointerleave=()=>{mark(null);stopTurn()}
@@ -515,6 +519,7 @@ document.addEventListener('click',ev=>{
   if(link.matches('[data-return]')&&prev.inFlow){history.back();return}
   const sibling=link.hasAttribute('data-sibling')
   const state={home:prev.home,inFlow:true}
+  if(onIndex()&&catalogFrames.has(prev.focused))state.frame=catalogFrames.get(prev.focused)
   if(link.hasAttribute('data-filter')){
     if(link.hash===(location.hash||'#/'))return
     state.home=null

@@ -51,6 +51,7 @@ header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-he
 .both .rack{grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(12px,2.7svh,48px) 1vw}
 .item,.picture{display:block;position:relative}
 .picture{width:100%;aspect-ratio:1;overflow:hidden}
+.picture.turntable{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
 .picture img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply;user-select:none;transform:scale(.81)}
 .item:is([data-id=tee],[data-id^=tank]) .picture img{transform:scale(.84)}
 .carpet{--rug-scale:2}
@@ -72,7 +73,8 @@ header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-he
 .price{white-space:nowrap}
 /* Keep today's amount on the same axis as every other item. */
 .price:has(s){display:inline-flex;flex-direction:column;align-items:flex-end;gap:0;white-space:nowrap}
-.price s{color:var(--grey);font-size:var(--micro);text-decoration:line-through;text-decoration-thickness:1px}
+.price s{font-size:var(--micro)}
+.price s,.choose input:disabled+span{color:var(--grey);text-decoration:line-through;text-decoration-thickness:1px}
 .legend .price:has(s){align-self:center;align-items:center;color:var(--ink)}
 @media(min-width:56.01em) and (hover:hover) and (pointer:fine){
  @container(min-width:56rem){
@@ -100,7 +102,12 @@ fieldset{min-width:0;display:flex;align-items:center;flex-wrap:wrap}
 .choose label span{width:100%;padding-inline:.5em;min-width:2.4em}
 .choose label:first-of-type{margin-left:-.5em}
 .choose label:has(input:checked) span{background-color:var(--accent);color:var(--on-accent)}
-.choose label:has(input:disabled){cursor:default;color:var(--grey);text-decoration:line-through;text-decoration-color:var(--danger)}
+.choose label:has(input:disabled){cursor:default}
+/* A strike as short as a single L reads as part of the glyph. Extend the
+   same decoration at both ends without changing the tap target. */
+.choose input:disabled+span::before,.choose input:disabled+span::after{
+ content:"\00a0";width:.2em;margin-inline:-.05em;overflow:clip;text-decoration:inherit
+}
 .buy .add,.buy label span{min-height:32px}
 .buy .add{margin-left:auto;padding-inline:0;text-transform:lowercase}
 .buy .add:enabled:is(:hover,:focus-visible) span{text-decoration:underline;text-underline-offset:.2em;text-decoration-color:#657526}
@@ -125,8 +132,6 @@ fieldset{min-width:0;display:flex;align-items:center;flex-wrap:wrap}
  .entry{min-height:54px}
 }
 .buy .choose label:has(input:checked) span{background:none;color:var(--ink);text-decoration:underline;text-underline-offset:.2em}
-.choose label:has(input:disabled) span{position:relative}
-.choose label:has(input:disabled) span::after{position:absolute;content:"";height:1.5px;width:1em;background:var(--danger);transform:rotate(46deg)}
 .buy fieldset.fit:has(input:checked){flex-basis:100%}
 .issue{color:var(--danger);font-size:var(--small)}
 footer{padding:clamp(60px,10svh,165px) var(--pad) 2rem;color:var(--grey);text-transform:uppercase;font-size:var(--micro)}

@@ -70,13 +70,9 @@ function simplify(points, tolerance) {
   return 'M' + out.map(p => p.join(' ')).join(' ') + 'Z'
 }
 
-// Fully white highlights on the folded sample merge with the paper backdrop.
-// This one boundary was checked by hand against wide-white/4 at 1680px.
-const foldedWhite = 'M254 288 Q337 252 411 232 Q446 222 506 231 L556 219 Q570 193 591 199 Q656 239 724 253 Q807 278 959 269 L1034 275 Q1130 273 1163 220 Q1262 244 1322 229 L1414 252 Q1470 266 1509 288 Q1517 465 1508 704 L1512 1072 Q1515 1322 1506 1534 Q1503 1550 1483 1551 L916 1559 Q533 1568 257 1571 Q229 1572 230 1546 L238 1145 Q244 986 241 834 L238 626 Q241 418 254 288Z'
-
 // Keep the backdrop from bleeding through at thumbnail sizes. Propagate its
 // value (255) in two passes and threshold a few source pixels inside the fabric.
-// Narrow straps and the pale fabric need less inset than the black garments.
+// Narrow straps need less inset than the black garments.
 function inset(mask, width, distance) {
   const size = mask.length
   for (let i = 0; i < size; i++) {
@@ -92,22 +88,21 @@ function inset(mask, width, distance) {
 
 async function make(id, n) {
   const photo = join(__dirname, '../public/images', id, n + '.webp')
-  const white = id === 'wide-white'
   const tank = id.startsWith('tank-')
   const { data: rgb, info: { width, height } } = await sharp(photo).removeAlpha().blur(2).raw().toBuffer({ resolveWithObject: true })
   if (width !== 1680 || height !== 1680) throw Error('Check source dimensions and contour settings for ' + photo)
   const data = new Uint8Array(width * height)
-  const cut = white ? 252 : 241
+  const cut = 241
   for (let i = 0; i < data.length; i++) {
     if (Math.min(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]) >= cut) data[i] = 255
   }
-  const cutoff = inset(data, width, white ? 1 : tank ? 4 : id.endsWith('black') ? 7 : 6)
+  const cutoff = inset(data, width, tank ? 4 : id.endsWith('black') ? 7 : 6)
   const rings = boundaries(data, width, height, cutoff)
   if (!rings.length || rings[0].area < width * height / 12) throw Error('Missing silhouette: ' + photo)
 
   // Armholes are the only open areas inside the outline, above the print.
   const shapes = rings.filter((r, i) => i === 0 || tank && r.area < -width * height * .0015 && r.points[0][1] < height / 3)
-  const d = white && n === 4 ? foldedWhite : shapes.map(r => simplify(r.points, 1.15)).join('')
+  const d = shapes.map(r => simplify(r.points, 1.15)).join('')
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><path fill="white" fill-rule="evenodd" d="${d}"/></svg>\n`
   const dir = join(__dirname, 'shapes', id)
   mkdirSync(dir, { recursive: true })
@@ -116,9 +111,9 @@ async function make(id, n) {
 
 async function main() {
   for (const { id, photos } of products) {
-    // All rug shots and the first portrait of each oversize shirt are full-bleed.
-    if (id === 'rug') continue
-    for (let n = id.startsWith('wide-') ? 2 : 1; n <= photos.length; n++) await make(id, n)
+    // Rug photographs fill the frame. The oversize PNG exports already carry alpha.
+    if (id === 'rug' || id.startsWith('wide-')) continue
+    for (let n = 1; n <= photos.length; n++) await make(id, n)
   }
 }
 main().catch(err => { console.error(err); process.exitCode = 1 })
