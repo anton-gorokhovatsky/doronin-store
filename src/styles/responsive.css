@@ -4,9 +4,11 @@
   .policies { grid-template-columns: 2fr 5fr 4fr .75fr }
   .document h1 { font-size: 2.375rem }
   .details .price { font-size: 1.125rem }
-  .details legend, .back { font-size: .75rem }
-  .choices span { font-size: .875rem }
+  .back { font-size: .75rem }
   .contacts { font-size: 1rem }
+}
+@media (min-width: 961px) and (max-width: 1199px) {
+  .detail { grid-template-columns: repeat(2, minmax(0, 440px)) }
 }
 @media (max-width: 960px) {
   :root { --frame: 600px; --column: 600px }
@@ -43,6 +45,7 @@
   .contacts p, .policies a + a, .document p + p { margin-top: 1.45em }
   .policies { row-gap: 33px; padding-bottom: 70px }
   .crumbs { font-size: .75rem }
+  .document, .crumbs, .policies { hyphens: auto; hyphenate-limit-chars: 16 5 5 }
   .document h1 { font-size: 1.875rem; padding: 120px 0 130px }
   .details .price { font-size: 1rem }
   .thumbnails button { width: 40px; height: 40px }
@@ -53,6 +56,9 @@
   .back { padding: 0 14px; height: 100%; color: black }
   .back span:first-child { font: 28px/1 Arial, sans-serif }
   .back span + span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden }
+  .detail ~ .bag { top: 2px; right: 12px; width: 44px; height: 44px; box-shadow: none }
+  .detail ~ .bag svg { width: 32px }
+  .detail ~ .bag span { bottom: 0; right: -7px }
   .detail, .detail.from-home { width: 100%; padding: 50px 0 120px; gap: 30px }
   .details, .thumbnails { padding-inline: 20px }
   .js .thumbnails { padding-right: 24px }
@@ -61,7 +67,7 @@
   .slides .arrow.next { right: 0 }
 }
 @media (max-width: 561px) and (min-height: 460px) {
-  .detail { padding-bottom: calc(38px + var(--bar, 90px)) }
+  .detail, .detail.from-home { padding-bottom: calc(38px + var(--bar, 90px)) }
   .buy {
     position: fixed;
     bottom: 0;
@@ -83,8 +89,6 @@
   .collection .cover { display: block; aspect-ratio: auto }
   .collection .cover img:first-child { position: static; height: auto }
   .feature, .collection { padding-bottom: 150px }
-  .choices span { line-height: 1.07 }
-  legend { font-size: .75rem }
   .actions { padding-inline: 2px }
   .buy .button { min-height: 50px }
 }

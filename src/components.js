@@ -1,4 +1,4 @@
-import { priceText, productName, productPath, photoPath, available, selectVariant, variantName } from './scripts/model.js'
+import { homePath, pagePath, priceText, productName, productPath, photoPath, available, selectVariant, variantName } from './scripts/model.js'
 
 export const escape = value => String(value)
   .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
@@ -16,7 +16,7 @@ export function ticker(text = slogan, lang = 'ru') {
 }
 
 export function footer(documents) {
-  const links = documents.map(({slug, title}) => `<a href="/${slug}">${escape(title)}</a>`)
+  const links = documents.map(({slug, title}) => `<a href="${pagePath(slug)}">${escape(title)}</a>`)
   return `<footer>
     ${ticker()}
     <div class="contacts">
@@ -103,8 +103,8 @@ function arrows() {
 
 export function detail(product) {
   return `<nav aria-label="Витрина" class="back-bar">
-    <a class="back" href="/" data-back><span aria-hidden="true">←</span> <span>Все товары</span></a>
-    <a class="cross" href="/" data-back aria-label="Закрыть карточку и вернуться в каталог"></a>
+    <a class="back" href="${homePath}" data-back><span aria-hidden="true">←</span> <span>Все товары</span></a>
+    <a class="cross" href="${homePath}" data-back aria-label="Закрыть карточку и вернуться в каталог"></a>
   </nav>
   <main class="detail wrap" data-product="${product.id}" id="main">
     <section class="gallery" aria-label="Фотографии товара">
@@ -151,7 +151,9 @@ export function cart() {
   </button>
   <div class="toast" role="status"></div>
   <dialog class="cart" aria-labelledby="cart-name" aria-describedby="demo">
-    <button class="cross" type="button" aria-label="Закрыть корзину" data-close></button>
+    <div class="cart-bar">
+      <button class="cross" type="button" aria-label="Закрыть корзину" data-close></button>
+    </div>
     <section class="cart-sheet" aria-labelledby="cart-name">
       <h2 tabindex="-1" id="cart-name" autofocus>Ваш заказ:</h2>
       <div class="lines"></div>
@@ -164,9 +166,9 @@ export function cart() {
           <input type="tel" autocomplete="off" placeholder="(000) 000-00-00" aria-label="Ваш телефон, код страны +7"></span></label>
         <label><span class="sr">Telegram-аккаунт</span><input autocomplete="off" type="text" placeholder="Telegram-аккаунт"></label>
         <label>Доставка<span class="hint">Мы отправим заказ в пункт выдачи Яндекс Маркет</span>
-          <textarea rows="3" autocomplete="off"></textarea></label>
-        <label>Промокод<input autocomplete="off" type="text"></label>
-        <p class="total"></p>
+          <textarea rows="3" autocomplete="off" placeholder="Введите адрес удобного вам пункта выдачи Яндекс Маркет"></textarea></label>
+        <label>Промокод<input autocomplete="off" type="text" placeholder="Введите промокод"></label>
+        <p class="total"><span>Итого</span> <span data-total></span></p>
         <button class="button" type="button" aria-describedby="demo" data-demo><span>Оформить заказ</span></button>
         <p class="receipt" role="status"></p>
       </div>

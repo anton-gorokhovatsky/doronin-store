@@ -1,5 +1,5 @@
 import {
-  byId, available, selectVariant, parseCart, changeCount, lineKey,
+  homePath, byId, available, selectVariant, parseCart, changeCount, lineKey,
   totals, priceText, variantName, variantPath, photoPath,
 } from './model.js'
 import { gallery } from './gallery.js'
@@ -64,8 +64,9 @@ function line(row) {
   const plus = action('plus', 'Увеличить количество')
   plus.disabled = row.count >= 99
   counter.append(minus, element('span', '', String(row.count)), plus)
-  li.append(image, link, counter, element('span', 'amount', priceText(product.price * row.count)),
-    action('cross', 'Удалить из корзины'))
+  const cost = element('div', 'line-cost')
+  cost.append(counter, element('span', 'amount', priceText(product.price * row.count)))
+  li.append(image, link, cost, action('cross', 'Удалить из корзины'))
   return li
 }
 
@@ -79,7 +80,7 @@ function render() {
   cart.querySelector('.checkout').hidden = !quantity
   cart.querySelector('.cart-sheet > [data-close]').hidden = !!quantity
   cart.querySelector('.subtotal').textContent = quantity ? 'Сумма: ' + priceText(price) : 'Корзина пуста'
-  cart.querySelector('.total').textContent = 'Итого: ' + priceText(price)
+  cart.querySelector('[data-total]').textContent = priceText(price)
   cart.querySelector('.receipt').textContent = ''
 }
 
@@ -213,11 +214,11 @@ document.querySelectorAll('[data-product]').forEach(setUpProduct)
 if (detail) {
   gallery(byId.get(detail.dataset.product))
   const fromHome = document.referrer && new URL(document.referrer).origin === location.origin
-    && new URL(document.referrer).pathname === '/' && history.length > 1
+    && new URL(document.referrer).pathname === homePath && history.length > 1
   if (fromHome) detail.classList.add('from-home')
   function back() {
     if (fromHome) history.back()
-    else location.assign('/')
+    else location.assign(homePath)
   }
   document.querySelectorAll('[data-back]').forEach(link => link.addEventListener('click', event => {
     if (!fromHome || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -229,17 +230,26 @@ if (detail) {
   })
 } else {
   for (const link of document.querySelectorAll('.card a')) {
-    link.addEventListener('click', () => {
-      history.replaceState({ product: link.closest('.card').id, link: link.className, y: scrollY }, '')
+    link.addEventListener('click', event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      history.replaceState({
+        product: link.closest('.card').id, link: link.className,
+        top: link.getBoundingClientRect().top,
+      }, '')
     })
   }
-  window.addEventListener('pageshow', () => {
+  window.addEventListener('pageshow', async () => {
     const previous = history.state
     if (!previous?.product) return
     const card = document.getElementById(previous.product)
     const trigger = [...(card?.querySelectorAll('a') ?? [])].find(link => link.className === previous.link)
     if (!trigger) return
+    // WebKit can restore scroll before the font finishes reflowing the catalog.
+    await document.fonts.ready
+    await new Promise(requestAnimationFrame)
     trigger.focus({ preventScroll: true })
-    if (!scrollY && previous.y) window.scrollTo(0, previous.y)
+    if (Number.isFinite(previous.top)) window.scrollBy(0, trigger.getBoundingClientRect().top - previous.top)
+    else trigger.scrollIntoView({ block: 'nearest' })
+    history.replaceState(null, '')
   })
 }

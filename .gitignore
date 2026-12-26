@@ -1,6 +1,7 @@
 dist/
 node_modules/
-public/fonts/
+public/fonts/*
+!public/fonts/unbounded/
 .DS_Store
 .env
 .env.*

@@ -17,7 +17,8 @@
   --focus: #1446ce;
   color: var(--ink);
   background: var(--paper);
-  font: 400 100%/1.55 DrukTextWideTT, Arial, sans-serif;
+  font: var(--regular) 100%/1.55 var(--family), Arial, sans-serif;
+  letter-spacing: var(--tracking);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-padding: 16px;
@@ -25,9 +26,9 @@
 * { box-sizing: border-box }
 body, p, h1, h2, fieldset, legend, button, input, textarea { margin: 0; padding: 0; border: 0 }
 body { overflow-wrap: anywhere }
-h1, h2 { font-size: var(--heading); font-weight: 400; line-height: 1.35 }
+h1, h2 { font-size: var(--heading); font-weight: var(--regular); line-height: 1.35 }
 a { color: inherit; text-decoration: none }
-button, input, textarea { color: inherit; background: transparent; font: inherit; border-radius: 0 }
+button, input, textarea { color: inherit; background: transparent; font: inherit; letter-spacing: inherit; border-radius: 0 }
 button, summary, label:has(input[type=radio]) { cursor: pointer; touch-action: manipulation }
 img, svg { display: block; max-width: 100%; height: auto }
 [hidden] { display: none !important }
@@ -38,7 +39,7 @@ img, svg { display: block; max-width: 100%; height: auto }
 }
 :root:has(dialog[open]) { overflow: hidden }
 :root:has(.detail) { scroll-padding-top: max(75px, 4em) }
-.sr, .choices input, .skip:not(:focus) {
+.sr, .skip:not(:focus) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -58,7 +59,8 @@ img, svg { display: block; max-width: 100%; height: auto }
   padding: .7em 30px;
   border-radius: 5px;
   font-size: .875rem;
-  font-weight: 600;
+  font-weight: var(--bold);
+  letter-spacing: var(--display-tracking);
   line-height: 1.4;
   text-align: center;
   background: var(--ink);
@@ -66,9 +68,11 @@ img, svg { display: block; max-width: 100%; height: auto }
   transition: background-color .15s, color .15s;
 }
 .button.outline { background: white; border: 1px solid; padding-block: calc(.7em - 1px); color: black }
-.button span { display: block; transform: translateY(-.04em) }
+.button span { display: block; transform: translate(.02em, -.04em) }
 @supports (text-box: trim-both cap alphabetic) {
-  .button span { text-box: trim-both cap alphabetic; transform: translateY(-.035em) }
+  .button span { text-box: trim-both cap alphabetic }
+  /* The final у and the descenders in покупкам sit below the trimmed box. */
+  .button:is([data-add], [data-close]) span { transform: translate(.02em, -.09em) }
 }
 @media (hover: hover) {
   .button:hover { background: #333; color: white; border-color: #333 }
@@ -98,7 +102,7 @@ img, svg { display: block; max-width: 100%; height: auto }
 .masthead { padding: 30px 20px 75px }
 .masthead img { width: min(100%, var(--reading)); margin-inline: auto }
 .ticker { position: relative; display: flex; align-items: center; min-height: 70px; overflow: hidden }
-.ticker-line { display: flex; flex: none; white-space: nowrap; font-size: var(--running) }
+.ticker-line { display: flex; flex: none; white-space: nowrap; font-size: var(--running); letter-spacing: var(--display-tracking) }
 .repeat { flex: none; display: flex; align-items: center; padding-left: 10px; gap: 10px }
 .repeat::after { content: ""; width: 5px; height: 5px; background: currentColor; border-radius: 50% }
 :root:not(.running) .ticker-line { width: 100%; padding: 8px 46px; justify-content: center; white-space: normal; text-align: center }
@@ -122,22 +126,34 @@ img, svg { display: block; max-width: 100%; height: auto }
   .cover:hover img:first-child:not(:only-child) { opacity: 0 }
 }
 .summary { margin-top: 20px; padding: 0 8px }
-.price { margin-top: 12px; line-height: 1.35; font-size: var(--price); padding-bottom: .1875em }
+.price { margin-top: 12px; line-height: 1.35; font-size: var(--price); padding-bottom: .15em; letter-spacing: var(--display-tracking) }
 .price s { color: #555; margin-left: .35em }
 .description { font-size: var(--small); margin-top: 8px }
 .variants { display: grid; row-gap: 20px; margin-top: 30px; text-align: left; min-width: 0 }
 .card .variants { margin-inline: auto; width: fit-content; max-width: calc(100% - 24px) }
+.card fieldset { justify-self: center; max-width: 100% }
 fieldset { min-width: 0; padding-bottom: 7px }
-legend { font-size: .875rem; line-height: 1; margin-bottom: 5px }
+legend { font-size: var(--small); line-height: 1; margin-bottom: 5px }
 .choices { display: flex; flex-wrap: wrap; gap: 7px; padding-right: 7px }
 .choices label { position: relative }
+.choices input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  scroll-margin-block: 8px;
+}
+.choices input:disabled { cursor: not-allowed }
 .choices span {
   display: grid;
   place-items: center;
   min-width: 30px;
-  font-size: 1rem;
+  font-size: var(--small);
+  letter-spacing: var(--display-tracking);
   padding: 7px;
-  line-height: 1.125;
+  line-height: 1.28;
   border: 1px solid #929292;
 }
 .choices input:checked + span { border-color: black; box-shadow: inset 0 0 0 1px }
@@ -146,13 +162,14 @@ legend { font-size: .875rem; line-height: 1; margin-bottom: 5px }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 4px; padding: 20px 2px 0; margin-top: auto }
 .variants + .actions { padding-top: 30px }
 .delivery { padding-top: 135px; text-align: center; max-width: min(var(--reading), 100% - 40px); margin: auto }
-.delivery h2 { text-transform: uppercase; font-size: var(--price); font-weight: 700; margin-bottom: 65px }
+.delivery h2 { text-transform: uppercase; font-size: var(--price); font-weight: var(--bold); margin-bottom: 65px }
 .delivery p { font-size: 1.75rem; line-height: 1.45 }
 
 /* Footer and documents */
 footer { padding-top: var(--space) }
 .contacts { width: min(var(--column), 100% - 40px); text-align: center; margin-inline: auto; padding: var(--space) 0 30px; font-size: 1.125rem }
-.email { display: inline-block; font-size: 1.75rem; line-height: 1.5; max-width: 100% }
+.email { display: inline-block; font-size: 1.75rem; line-height: 1.5; max-width: 100%; letter-spacing: var(--display-tracking) }
+.email, .policies a { text-decoration: underline; text-underline-offset: .15em }
 .contacts p { margin-top: 1.55em }
 .contacts .email + p { margin-top: 35px }
 .policies { display: grid; grid-template-columns: 2fr 5fr 4fr .6fr; padding: 53px 0 50px; font-size: var(--running) }
@@ -162,12 +179,12 @@ footer { padding-top: var(--space) }
 .policies a + a { margin-top: 1.55em }
 .crumbs { padding: 60px 0 64px; display: flex; flex-wrap: wrap; gap: 0 .65em; font-size: 1rem; line-height: 1.2 }
 .crumbs a { flex: none }
-.document h1 { width: min(100%, var(--reading)); font-size: 2.625rem; line-height: 1.23; font-weight: 600; padding: 210px 0 160px }
+.document h1 { width: min(100%, var(--reading)); font-size: 2.625rem; line-height: 1.23; font-weight: var(--bold); padding: 210px 0 160px }
 .intro, .chapter { padding: 60px 0; font-size: var(--running) }
 .intro { max-width: 960px; padding: 68px 0 66px }
 .chapter { display: grid; grid-template-columns: 1fr var(--reading); gap: var(--gutter); align-items: start }
 .chapter:last-child { padding-bottom: 0 }
-.chapter h2 { font-size: 1.5rem; line-height: 1.2; font-weight: 600; padding: 7px 50px 7px 0 }
+.chapter h2 { font-size: 1.5rem; line-height: 1.2; font-weight: var(--bold); padding: 7px 50px 7px 0 }
 .chapter > div { min-width: 0; padding: 8px 0 6px }
 .document p + p { margin-top: 1.55em }
 .document a { text-decoration: underline; text-underline-offset: .18em }

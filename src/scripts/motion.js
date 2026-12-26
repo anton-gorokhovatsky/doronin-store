@@ -3,7 +3,8 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const buttons = [...document.querySelectorAll('.motion')]
 const lines = [...document.querySelectorAll('.ticker-line')]
 let paused = false
-try { paused = sessionStorage.getItem('paused') === 'true' } catch {}
+const pauseKey = 'doronin.motion.paused'
+try { paused = sessionStorage.getItem(pauseKey) === 'true' } catch {}
 
 function update() {
   const stop = paused || reduced.matches
@@ -38,7 +39,7 @@ function measure() {
 for (const button of buttons) {
   button.addEventListener('click', () => {
     paused = !paused
-    try { sessionStorage.setItem('paused', String(paused)) } catch {}
+    try { sessionStorage.setItem(pauseKey, String(paused)) } catch {}
     update()
   })
 }

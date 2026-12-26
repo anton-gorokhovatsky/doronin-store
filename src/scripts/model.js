@@ -1,11 +1,18 @@
 import { products } from '../data/catalog.js'
 
+// On Pages the deployed module lives at <base>/scripts/model.js.
+const root = new URL('../', import.meta.url)
+const base = (root.protocol === 'file:' ? process.env.SITE_BASE_PATH || '' : root.pathname).replace(/\/$/, '')
+if (!/^(\/[a-zA-Z0-9_-]+)*$/.test(base)) throw new Error('Invalid site base path')
+export const homePath = base + '/'
+export const pagePath = slug => homePath + slug + (base ? '/' : '')
+
 export const byId = new Map(products.map(product => [product.id, product]))
 export const priceText = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') + '\u00a0руб.'
 export const productName = product => [product.name, product.label].filter(Boolean).join(', ')
-export const productPath = product => '/tproduct/' + product.slug
+export const productPath = product => pagePath('tproduct/' + product.slug)
 export const photoPath = (product, i, small = false) =>
-  '/images/' + product.id + '/' + (i + 1) + (small ? '-small' : '') + '.webp'
+  homePath + 'images/' + product.id + '/' + (i + 1) + (small ? '-small' : '') + '.webp'
 
 export function fitsFor(product, size) {
   return Object.keys(product.fits ?? {}).filter(fit => product.fits[fit].includes(size))

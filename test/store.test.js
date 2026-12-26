@@ -9,7 +9,12 @@ import {
 } from '../src/scripts/model.js'
 
 const pages = renderPages()
-const home = pages.get('/')
+const base = (process.env.SITE_BASE_PATH || '').replace(/\/$/, '')
+const home = pages.get(base + '/')
+const local = url => {
+  assert.ok(url.startsWith(base + '/'), url)
+  return url.slice(base.length)
+}
 const slugs = [
   '840694551052-kovyor', '720539011572-futbolka', '926632770312-maika',
   '558538919702-maika', '147757691682-longsliv',
@@ -25,9 +30,10 @@ test('Все прежние адреса открываются с главно�
   assert.equal(pages.size, routes.length + 1)
   assert.equal(products.length, byId.size)
   assert.equal(home.match(/<article /g).length, slugs.length)
-  for (const route of routes) {
+  for (const path of routes) {
+    const route = base ? base + path + '/' : path
     assert.ok(home.includes('href="' + route + '"'), route)
-    assert.ok(pages.get(route)?.includes('href="/"'), route)
+    assert.ok(pages.get(route)?.includes('href="' + base + '/"'), route)
   }
 })
 
@@ -43,12 +49,43 @@ test('У всех страниц есть язык, заголовок, пере
     }
     for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
       if (url.startsWith('#')) assert.ok(ids.includes(url.slice(1)), url)
-      else if (!/^(mailto:|https:\/\/fonts\.tildacdn\.com\/)/.test(url)) {
-        assert.ok(pages.has(url) || existsSync('public' + url) || existsSync('src' + url), path + ' → ' + url)
+      else if (!url.startsWith('mailto:')) {
+        const file = local(url)
+        assert.ok(pages.has(url) || existsSync('public' + file) || existsSync('src' + file), path + ' → ' + url)
+      }
+    }
+    for (const [, set] of html.matchAll(/srcset="([^"]+)"/g)) {
+      for (const candidate of set.split(',')) {
+        const url = candidate.trim().split(' ')[0]
+        assert.ok(existsSync('public' + local(url)), path + ' → ' + url)
       }
     }
     for (const [img] of html.matchAll(/<img\b[^>]*>/g)) assert.match(img, / alt="/)
     assert.doesNotMatch(html, /<script[^>]+src="https?:/)
+  }
+})
+
+test('Все страницы загружают одну гарнитуру из локальных файлов WOFF2', () => {
+  const styles = new Set()
+  for (const [path, html] of pages) {
+    const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)]
+    const fonts = links.filter(([, href]) => {
+      assert.match(local(href), /^\/styles\//, path)
+      return readFileSync('src' + local(href), 'utf8').includes('@font-face')
+    })
+    assert.equal(fonts.length, 1, path)
+    styles.add(fonts[0][1])
+  }
+  assert.equal(styles.size, 1)
+  const [stylesheet] = styles
+  const css = readFileSync('src' + local(stylesheet), 'utf8')
+  const files = [...css.matchAll(/url\(([^)]+\.woff2)\)/g)]
+  assert.equal(files.length, 2)
+  for (const [, path] of files) {
+    const pathOnSite = new URL(path, 'https://example.test' + stylesheet).pathname
+    const file = readFileSync('public' + local(pathOnSite))
+    assert.equal(file.toString('ascii', 0, 4), 'wOF2', path)
+    assert.equal(file.readUInt32BE(8), file.length, path)
   }
 })
 
@@ -61,7 +98,7 @@ test('Каждому описанию соответствуют фото и м�
       assert.ok(alt.trim(), product.id)
       for (const small of [true, false]) {
         const url = photoPath(product, index, small)
-        const picture = readFileSync('public' + url)
+        const picture = readFileSync('public' + local(url))
         assert.equal(picture.toString('ascii', 8, 12), 'WEBP', url)
         assert.equal(picture.readUInt32LE(4) + 8, picture.length, url)
         assert.ok(html.includes('src="' + url + '"'))
@@ -77,7 +114,7 @@ test('На двух футболках название и описание со
     assert.ok(product.photos[0].includes(shirtPrint))
     assert.ok(home.includes('>' + product.name + '</a>'))
     assert.ok(pages.get(productPath(product)).includes('<h1>Футболка ' + shirtPrint + '</h1>'))
-    assert.match(productPath(product), /-believe-in$/)
+    assert.match(productPath(product), /-believe-in\/?$/)
   }
 })
 
@@ -85,7 +122,7 @@ test('Разметка корзины предупреждает о демове
   for (const [route, html] of pages) {
     assert.doesNotMatch(html, /<form\b|type="submit"/)
     assert.match(html, /form-action 'none'/)
-    if (route !== '/' && !route.startsWith('/tproduct/')) continue
+    if (local(route) !== '/' && !local(route).startsWith('/tproduct/')) continue
     assert.match(html, /<dialog class="cart" aria-labelledby="cart-name" aria-describedby="demo">/)
     assert.match(html, /id="demo">Это демоверсия[\s\S]+?<input autocomplete="off"/)
     assert.match(html, /<button [^>]+data-demo>/)
@@ -148,7 +185,7 @@ test('Одна правка цены меняет витрину, карточк
   try {
     product.price = 6543
     const updated = renderPages()
-    assert.ok(updated.get('/').includes(priceText(6543)))
+    assert.ok(updated.get(base + '/').includes(priceText(6543)))
     assert.ok(updated.get(productPath(product)).includes(priceText(6543)))
     assert.equal(totals([{ id: product.id, count: 2 }]).price, 13086)
   } finally {
