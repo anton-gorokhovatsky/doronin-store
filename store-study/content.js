@@ -8,7 +8,7 @@ export const caption=p=>p.id.startsWith('tank-')?p.label[0].toUpperCase()+p.labe
   ink(p)?p.name.slice(p.name.indexOf('«')+1,-1).replace('Черная','Чёрная'):p.id.startsWith('believe-')?'BELIVE · '+tone(p).replace(/(ый|ий)$/,'ая'):p.name
 
 export const price=n=>n.toLocaleString('ru-RU')+' ₽'
-export const brand='Доронин в деле'
+export const brand='Магазин мерча Виктора Доронина'
 export const notFound='Страница не найдена'
 const descriptions={
   '/shipping-payment/':'Как оставить заявку и выбрать пункт выдачи Яндекс Маркета.',
@@ -23,7 +23,7 @@ export function pageInfo(path, product, doc){
     ? price(product.price)+'. '+(product.turntable?caption(product)+' с ковровым узором':rug(product)?product.photos[0].split(' на борту')[0]:caption(product)+'. '+product.detail)+'.'
     : descriptions[path] || 'Футболки с надписями. Футболка, майки и лонгслив с ковровым узором. И сам ковёр.'
   return {
-    title:title?title+' — '+brand:brand+' — магазин',
+    title:title?title+' — '+brand:brand,
     description,
     image:'share/'+photo.id+'.jpg',
     alt:photo.photos[cover(photo)],

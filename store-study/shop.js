@@ -126,7 +126,7 @@ function catalog(){
     if(filter===key)a.setAttribute('aria-current','page')
     else a.removeAttribute('aria-current')
   }
-  main.innerHTML=`<h1 class="sr">Доронин в деле. Магазин</h1><div class="shop ${pane} scale-${scale} ${filter}">
+  main.innerHTML=`<h1 class="sr">${brand}</h1><div class="shop ${pane} scale-${scale} ${filter}">
   ${pane==='index'?'':`<div class="rack">${set.map(p=>productLink(p,pane,isSmall,scale===last)).join('')}</div>`}
   ${pane==='grid'?'':`<section class="index" aria-label="Список с ценами и размерами">${set.map(indexItem).join('')}</section>`}
   </div>`

@@ -68,7 +68,7 @@ test('Каждый из десяти товаров есть в витрине �
 })
 
 test('Страница 404 содержит самостоятельную ссылку к витрине без запуска магазина', () => {
-  assert.match(missing, /<title>Страница не найдена[^<]*<\/title>/)
+  assert.match(missing, /<title>Страница не найдена — Магазин мерча Виктора Доронина<\/title>/)
   assert.equal(heading(missing), 'Страница не найдена')
   assert.match(main(missing), />404\./)
   const link = main(missing).match(/<a\b[^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/)
@@ -154,6 +154,10 @@ test('В HTML каждой страницы есть заголовок, адр�
     assert.equal(og('url'), canonical)
     const title = value(/<title>([^<]+)<\/title>/g)
     titles.add(title)
+    const shopName = 'Магазин мерча Виктора Доронина'
+    assert.equal(og('site_name'), shopName)
+    assert.equal(title, route === homePath ? shopName : heading(html) + ' — ' + shopName)
+    if (route === homePath) assert.equal(heading(html), shopName)
     assert.equal(og('title'), title)
     const description = value(/<meta name="description" content="([^"]+)"/g)
     assert.equal(og('description'), description)

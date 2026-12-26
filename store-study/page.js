@@ -4,6 +4,7 @@ import { order, caption, brand, pageInfo, notFound, price } from './content.js'
 
 const origin='https://anton-gorokhovatsky.github.io'
 const receiver='https://script.google.com/macros/s/AKfycbziw594Ai9PwG1KWGdJMoMqmAbQfqw1nbKzUpjAhcRTDqIUdi5dRuzMenNzEK6VQe1bKA/exec'
+const signature='Доронин в деле'
 const author='https://gorokhovatsky.tech/?point=doronin'
 // The text-only credit uses the component's ordinary link. Loading the
 // animated mark solely to hide it would add a cross-origin dependency.
@@ -47,7 +48,7 @@ function metadata(info,path){
 function fallback(product,doc,home){
   const content=doc?doc.html:product
     ? `<h1>${escape(caption(product))}</h1><p>${price(product.price)}</p><a href="${home}">К витрине</a>`
-    : `<h1>${brand}. Магазин</h1>${order.map(p=>`<p><a href="${home}tproduct/${p.slug}/">${escape(caption(p))} · ${price(p.price)}</a></p>`).join('')}`
+    : `<h1>${brand}</h1>${order.map(p=>`<p><a href="${home}tproduct/${p.slug}/">${escape(caption(p))} · ${price(p.price)}</a></p>`).join('')}`
   return `<div class="document standby">${content}
     <p>Если магазин не загрузился, <a href="">обновите страницу</a> или <a href="mailto:${email}">напишите нам</a>.</p></div>`
 }
@@ -89,7 +90,7 @@ ${style}
 <div class="tools"><button class="layout icon" aria-label="Список"></button><button class="bag icon" aria-haspopup="dialog"><span class="counter"></span></button></div>
 </header>
 <main id="main" tabindex="-1">${missing?errorPage:fallback(product,doc,home)}</main>
-<footer><nav><a class="sign" href="${home}" aria-label="Доронин в деле. К витрине">${brand}</a> ${links} <a href="mailto:${email}">${email}</a>
+<footer><nav><a class="sign" href="${home}" aria-label="${signature}. К витрине">${signature}</a> ${links} <a href="mailto:${email}">${email}</a>
 <ag-signature href="${author}" role-label="Дизайн и разработка"><a href="${author}" rel="author">Дизайн и разработка · Антон Гороховатский</a></ag-signature>
 </nav></footer>
 ${missing?'':`<dialog id="basket" class="glass" aria-labelledby="basket-title"${!preview&&receiver?` data-receiver="${receiver}"`:''}>
