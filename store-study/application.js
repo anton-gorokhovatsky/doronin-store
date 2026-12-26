@@ -21,7 +21,7 @@ const retry='Не удалось подтвердить отправку. Про
 function control([name,label,type,auto,optional]){
   const attributes=`id="request-${name}" name="${name}" autocomplete="${auto}" aria-describedby="error-${name}" ${optional?'':'required'}`
   return `<div class="field"><label for="request-${name}">${label}${optional?' <small>необязательно</small>':''}</label>
-    ${type==='textarea'?`<textarea rows="2" ${attributes}></textarea>`:`<input type="${type}" ${attributes}>`}
+    ${type==='textarea'?`<textarea rows="1" ${attributes}></textarea>`:`<input type="${type}" ${attributes}>`}
     <p class="issue" id="error-${name}"></p></div>`
 }
 
@@ -91,6 +91,32 @@ export function application({basket,heading,home,receiver,getCart,complete,showC
     const form=panel.querySelector('form')
     const submit=form.querySelector('button')
     const problem=form.querySelector('.problem')
+    // Chrome keeps the textarea's rows height during autofill, even with field-sizing.
+    const delivery=form.elements.delivery
+    function fitAddress(){
+      delivery.style.height=''
+      if(CSS.supports('field-sizing:content')&&!delivery.matches(':autofill'))return
+      const {scrollHeight,clientHeight,offsetHeight}=delivery
+      if(scrollHeight>clientHeight)delivery.style.height=scrollHeight+offsetHeight-clientHeight+'px'
+    }
+    delivery.addEventListener('input',()=>{
+      fitAddress()
+      // WebKit can leave the caret below the dialog or inside the scrolled textarea after a paste.
+      requestAnimationFrame(()=>{
+        if(document.activeElement!==delivery)return
+        if(delivery.selectionStart===delivery.value.length)delivery.scrollTop=delivery.scrollHeight
+        const {top,bottom}=delivery.getBoundingClientRect()
+        if(top<0||bottom>innerHeight)delivery.scrollIntoView({block:'nearest'})
+      })
+    })
+    if(window.ResizeObserver){
+      let width=0
+      new ResizeObserver(([{contentRect}])=>{
+        if(width===contentRect.width)return
+        width=contentRect.width
+        if(width)fitAddress()
+      }).observe(delivery)
+    }
     const returnButton=panel.querySelector('[data-return-cart]')
     returnButton.onclick=()=>back('')
     if(!receiver){

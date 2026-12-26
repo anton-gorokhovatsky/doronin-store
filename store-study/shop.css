@@ -28,7 +28,8 @@ button:enabled:active,.icon:active{opacity:.6}
 main:focus,h2:focus{outline:none}
 .sr,.skip:not(:focus),.gallery output{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .skip:focus{position:fixed;top:.5em;left:.5em;z-index:10;background:var(--surface)}
-.icon{width:44px;flex-shrink:0;position:relative;isolation:isolate}
+.icon,.adjust{--hit-size:44px;--hover-size:32px}
+.icon{width:var(--hit-size);flex-shrink:0;position:relative;isolation:isolate}
 .icon svg{width:24px}
 :root:not([data-theme]) .theme,.density:disabled{visibility:hidden}
 header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:var(--bar);position:sticky;z-index:4;top:0;padding:8px 4px 0}
@@ -279,7 +280,7 @@ footer a:hover,.document a:hover,.small-links a:hover,.small-links button:hover,
     the current filter in lime, and keep the hit area independent of the glyph. */
  .icon::before,.adjust button:not([data-change=remove])::before{
    content:"";position:absolute;z-index:-1;background:var(--ink);
-   width:min(32px,100%);height:32px;transform:scale(.8);opacity:0;pointer-events:none
+   width:min(var(--hover-size),100%);height:var(--hover-size);transform:scale(.8);opacity:0;pointer-events:none
  }
  .adjust button:not([data-change=remove]){isolation:isolate;position:relative}
  :is(.icon:not(:disabled),.adjust button:enabled:not([data-change=remove])):hover{color:var(--surface)}
@@ -403,6 +404,7 @@ dialog::backdrop{background:#0005}
 dialog:not([open]),dialog:not([open])::backdrop{pointer-events:none}
 body:has(dialog[open]){overflow:hidden}
 #basket{margin:0 0 0 auto;min-height:100dvh;padding:1.3rem;display:none}
+#basket:focus-visible{outline-offset:-2px}
 #basket[open]{display:flex;flex-direction:column}
 .basket-content{display:contents}
 .bar,.row,.total,.adjust{display:flex;align-items:center;gap:.7em;justify-content:space-between}
@@ -419,9 +421,11 @@ body:has(dialog[open]){overflow:hidden}
 .row small{display:block;font:inherit;color:var(--grey)}
 .order{display:grid;grid-template-columns:var(--thumb) minmax(0,1fr);column-gap:var(--gutter);align-items:start}
 .order .row{grid-column:1/-1;grid-row:1/3;grid-template-rows:subgrid}
-.adjust{grid-column:2;grid-row:2;justify-content:flex-start;gap:0;flex-wrap:wrap;margin-left:calc(.3em - 22px);position:relative}
+/* Align the visible minus square with the name while retaining the full target. */
+.adjust{grid-column:2;grid-row:2;justify-content:flex-start;gap:0;flex-wrap:wrap;margin-top:.25em;margin-left:calc((var(--hover-size) - var(--hit-size)) / 2);position:relative}
 .adjust>span{min-width:2ch;text-align:center;font-variant-numeric:tabular-nums}
-.adjust button{min-width:44px}
+.adjust button{min-width:var(--hit-size)}
+.adjust button:not([data-change=remove]):focus-visible{outline-offset:-2px}
 .adjust [data-change=remove]{margin-left:auto;text-decoration:underline;text-underline-offset:.2em;font-size:var(--micro)}
 .notice,.empty{color:var(--grey);margin:1rem 0 1.5rem;font-size:.875rem}
 .total,.empty{margin-top:auto}
@@ -433,16 +437,25 @@ body:has(dialog[open]){overflow:hidden}
 .request .review{display:flex;justify-content:space-between;align-items:center;gap:.45em;flex-wrap:wrap;margin-bottom:1.2em}
 .request .total{margin-top:0;flex-wrap:wrap}
 .request .total span{white-space:nowrap}
-.request .field{margin-bottom:1.1em}
-.request .field label{display:flex;align-items:baseline;justify-content:space-between;gap:.3em;flex-wrap:wrap}
+.request .field{margin-bottom:1.3em}
+.request .field label{display:flex;align-items:baseline;justify-content:space-between;gap:.3em;flex-wrap:wrap;color:var(--grey)}
 .request small{color:var(--grey);font:inherit;font-size:var(--micro)}
 .request :is(input:not([type=checkbox]),textarea){
  width:100%;display:block;background:transparent;color:inherit;font:inherit;font-size:1rem;
- padding:.35em 0;min-height:44px;border:0;border-bottom:1px solid currentColor;border-radius:0;resize:vertical
+ padding:max(.35em,(44px - 1lh - 1px) / 2) 0;min-height:44px;border:0;border-bottom:1px solid var(--ink);border-radius:0
+}
+.request textarea{resize:none;field-sizing:content;max-height:calc(6lh + 1.4em)}
+@supports not (field-sizing:content){
+ .request .field textarea{min-height:calc(2lh + 1.4em)}
+}
+/* Keep the real glass visible behind autofilled values, including the address. */
+@media not (forced-colors:active){
+ .request .field :is(:autofill,:-webkit-autofill){
+  background-clip:text;-webkit-text-fill-color:var(--ink);caret-color:var(--ink)
+ }
 }
 .request .field:focus-within :is(input,textarea){border-bottom-color:var(--focus)}
 .request .field :is(input,textarea):focus-visible{outline-offset:0}
-.request .field label{margin-bottom:3px}
 .request .field [aria-invalid]{border-bottom-color:var(--danger)}
 .request :is(.notice,.field label,.receipt~p){text-wrap:pretty}
 .request .notice{max-width:42ch}
@@ -468,9 +481,11 @@ body:has(dialog[open]){overflow:hidden}
  font-size:var(--micro);color:var(--grey);text-decoration:underline;text-underline-offset:.2em;hyphens:auto
 }
 #basket #error-consent{grid-column:2;margin:.45em 0 .2em}
-@media (max-width:36em){
+@media (max-width:36em),(max-height:54em){
+ #basket{padding-block:1rem}
  .request .review{margin-bottom:.8em}
- .request .field{margin-bottom:calc(1em - 3px)}
+ .request .field{margin-bottom:1em}
+ .request .consent{margin-block:1.2em 1em}
 }
 @container(max-width:18rem){
  .request .consent label{overflow-wrap:anywhere;hyphens:auto}
