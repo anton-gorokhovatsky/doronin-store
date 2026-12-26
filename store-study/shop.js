@@ -1,3 +1,4 @@
+import {bindPortrait} from './portrait.js'
 import {products,shirtPrint} from '../src/data/catalog.js'
 import {byId,available,parseCart,totals,changeCount,lineKey,cartStorageKey} from '../src/scripts/model.js'
 
@@ -9,11 +10,17 @@ const {assets,entry}=document.documentElement.dataset
 if(entry)history.replaceState(null,'',assets+'#'+entry+location.search)
 const e = x => String(x).replaceAll('&', '&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const price = n => n.toLocaleString('ru-RU')+' ₽'
-const prices = p => `<span class="price">${price(p.price)}${p.oldPrice?` <s>${price(p.oldPrice)}</s>`:''}</span>`
+function prices(p,plain=false){
+  const current=price(p.price)
+  const old=p.oldPrice ? price(p.oldPrice) : ''
+  if(plain)return old ? current+' вместо '+old : current
+  return `<span class="price">${current}${old ? ` <span class="sr">вместо </span><s>${old}</s>` : ''}</span>`
+}
 const src = (p,i,thumb=false) => assets+'images/'+p.id+'/'+(i+1)+(thumb && i<2 && !rug(p) ? '-small':'')+'.webp'
 const paths={prev:'M15.5 5.5 9 12l6.5 6.5',next:'M8.5 5.5 15 12l-6.5 6.5',plus:'M4 12h16M12 4v16',minus:'M4 12h16',
   close:'M5 5 19 19M5 19 19 5',list:'M4 7h16M4 12h16M4 17h16',bag:'M6 9h12l1 10-1 1H6l-1-1zM9 9V7a3 3 0 0 1 6 0v2',
-  grid:'M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z'}
+  grid:'M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z',
+  add:'M5 8h14l1 12-1 1H5l-1-1zM9 8V6a3 3 0 0 1 6 0v2M12 11v7m-3.5-3.5h7'}
 const icon = key => `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`
 const arrow = (name='next')=>icon(name)
 const close = name => `<button class="icon close" data-close aria-label="${name}">${icon('close')}</button>`
@@ -64,12 +71,12 @@ const picture=p=>{
 }
 const num=p=>`<span class="nr">${number(p)}.</span>`
 function productLink(p){
-  return `<a class="item" href="${href(p)}" data-id="${p.id}" aria-label="${number(p)}. ${e(caption(p))}, ${price(p.price)}">
+  return `<a class="item" href="${href(p)}" data-id="${p.id}" aria-label="${number(p)}. ${e(caption(p))}, ${prices(p,true)}">
     ${num(p)}${picture(p)}<span class="legend"><span>${e(caption(p))}</span>${prices(p)}</span></a>`
 }
 const indexItem=p=>`<article data-id="${p.id}" class="entry">
   <a class="mini" href="${href(p)}" aria-label="${e(caption(p))}" tabindex="-1">${picture(p)}</a>
-  <div class="record"><a class="ident" href="${href(p)}">${num(p)}<span>${e(caption(p))}</span><span>${price(p.price)}</span></a>
+  <div class="record"><a class="ident" href="${href(p)}">${num(p)}<span>${e(caption(p))}</span>${prices(p)}</a>
   <div class="buy"></div></div></article>`
 function catalog(){
   document.title=pageTitle
@@ -138,7 +145,7 @@ function purchase(p,box,full){
   box.innerHTML=`<div class="choose">
     ${p.fits&&!filtered?choice('fit',Object.keys(p.fits),'Крой'):''}
     ${p.sizes?choice('size',p.sizes,'Размер'):''}
-    <button class="add"><span></span></button>${full?`<button class="dock" aria-haspopup="dialog"><span class="counter"></span>${icon('bag')}</button>`:''}</div><p class="issue" role="status"></p>`
+    <button class="add"><span></span>${full?'':icon('add')}</button>${full?`<button class="dock" aria-haspopup="dialog"><span class="counter"></span>${icon('bag')}</button>`:''}</div><p class="issue" role="status"></p>`
   const add=$('.add',box), issue=$('.issue',box)
   if(full) $('.dock',box).onclick=()=>{populate();open(basket,$('.dock',box))}
   function draw(){
@@ -388,6 +395,7 @@ function detail(p,state){
       <a href="#/shipping-payment/">Оплата и доставка</a> · <a href="#/return/">Возврат</a>
       </div>
     </section></article>`
+  if(p.id==='wide-pink')bindPortrait($('.scene .portrait'))
   purchase(p,$('.purchase'),true)
   gallery(p,state.frame??cover(p))
   const reflect=(mode,writeMode=false)=>{

@@ -11,7 +11,7 @@ function documentData(pages) {
 
 function shell({assets, documents, entry = '', preview = false, style, script}) {
   const policy = preview
-    ? "script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:; font-src 'self' file:"
+    ? "script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file: data:; font-src 'self' file:"
     : "script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'"
   return `<!doctype html>
 <html lang="ru" data-assets="${assets}"${preview ? ' data-preview' : ''}${entry ? ` data-entry="${entry}"` : ''}><head>

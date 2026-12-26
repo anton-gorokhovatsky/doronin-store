@@ -11,5 +11,10 @@ const js = buildSync({
   },
   write: false,
 }).outputFiles[0].text
-const css = readFileSync(__dirname + '/shop.css', 'utf8')
+// file:// browsers cannot fetch external SVG masks. Pages serves them as same-origin files.
+const { portraitMasks } = require('./portrait-masks.js')
+let css = readFileSync(__dirname + '/shop.css', 'utf8')
+for (const [file, svg] of Object.entries(portraitMasks)) {
+  css = css.replace(`url(${file})`, `url("data:image/svg+xml,${encodeURIComponent(svg)}")`)
+}
 writeFileSync(__dirname + '/index.html', previewPage(renderPages(), css, js))

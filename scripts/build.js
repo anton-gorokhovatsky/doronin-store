@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { renderPages } from '../src/pages.js'
 import { homePath } from '../src/scripts/model.js'
 import { pagesSite } from '../store-study/page.js'
+import { portraitMasks } from '../store-study/portrait-masks.js'
 
 // The Pages workflow sets SITE_BASE_PATH, including when hosted at the root.
 const forPages = process.env.SITE_BASE_PATH !== undefined
@@ -16,8 +17,12 @@ if (forPages) {
     cpSync(join('public', file), join(out, file), { recursive: true })
   }
   for (const file of ['store-study/fonts', 'store-study/shop.css', 'store-study/shop.js',
+    'store-study/portrait.js', 'store-study/turf.webp',
     'src/data/catalog.js', 'src/scripts/model.js']) {
     cpSync(file, join(out, file), { recursive: true })
+  }
+  for (const [file, svg] of Object.entries(portraitMasks)) {
+    writeFileSync(join(out, 'store-study', file), svg)
   }
 } else {
   cpSync('public', out, { recursive: true })
