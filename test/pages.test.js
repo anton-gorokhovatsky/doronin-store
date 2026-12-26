@@ -39,25 +39,26 @@ test('На предметных фото используется либо го�
   const css = shopStyles()
   const masks = [...css.matchAll(/mask:url\("shapes\/([^"]+)\.svg"\)/g)].map(m => m[1])
   const expected = []
+  function transparent(stem) {
+    const image = readFileSync('public/images/' + stem + '.webp')
+    // WebP extended header, alpha flag. A second CSS mask would clip the edge.
+    assert.equal(image.toString('ascii', 12, 16), 'VP8X', stem)
+    assert.ok(image[20] & 0x10, stem)
+    assert.ok(!css.includes('[src$="/' + stem + '.webp"]'), stem)
+  }
   for (const product of products) {
     if (product.id === 'rug') continue
     for (let n = product.id.startsWith('wide-') ? 2 : 1; n <= product.photos.length; n++) {
       const stem = product.id + '/' + n
       if (product.id.startsWith('wide-')) {
-        for (const suffix of ['', '-small']) {
-          const image = readFileSync('public/images/' + stem + suffix + '.webp')
-          // WebP extended header, alpha flag. A second CSS mask would clip the supplied edge.
-          assert.equal(image.toString('ascii', 12, 16), 'VP8X', stem)
-          assert.ok(image[20] & 0x10, stem)
-        }
+        transparent(stem)
+        transparent(stem + '-small')
         continue
       }
       expected.push(stem)
       assert.ok(css.includes('[src$="/' + stem + '.webp"]'))
-      if (!product.turntable) continue
-      assert.ok(css.includes('[src$="/' + stem + '-small.webp"]'))
-      const image = readFileSync('public/images/' + stem + '-small.webp')
-      assert.equal(image.toString('ascii', 8, 12), 'WEBP')
+      if (product.turntable) transparent(stem + '-small')
+      else assert.ok(css.includes('[src$="/' + stem + '-small.webp"]'))
     }
   }
   assert.deepEqual(masks.sort(), expected.sort())

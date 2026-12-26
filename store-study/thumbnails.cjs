@@ -1,5 +1,5 @@
-// Optional, for a new shoot. The first two 640px frames are catalog assets already.
-// Keep the original framing and give each remaining angle the same resolution.
+// Run after outlines.cjs when replacing a shoot. Flatten the same SVG mask
+// into the thumbnail so the browser can paint the whole angle in one frame.
 const path = require('node:path')
 const sharp = require('sharp')
 const { products } = require('../src/data/catalog.js')
@@ -7,10 +7,13 @@ const { products } = require('../src/data/catalog.js')
 async function generate() {
   for (const product of products.filter(p => p.turntable)) {
     const dir = path.join(__dirname, '../public/images', product.id)
-    const { width } = await sharp(path.join(dir, '1-small.webp')).metadata()
-    for (let frame = 3; frame <= product.photos.length; frame++) {
-      await sharp(path.join(dir, frame + '.webp')).resize({ width })
-        .webp({quality: 78}).toFile(path.join(dir, frame + '-small.webp'))
+    const width = 640
+    for (let frame = 1; frame <= product.photos.length; frame++) {
+      const svg = path.join(__dirname, 'shapes', product.id, frame + '.svg')
+      const mask = await sharp(svg).resize({width}).png().toBuffer()
+      await sharp(path.join(dir, frame + '.webp')).resize({width})
+        .composite([{input: mask, blend: 'dest-in'}])
+        .webp({quality: 80, alphaQuality: 100}).toFile(path.join(dir, frame + '-small.webp'))
     }
   }
 }

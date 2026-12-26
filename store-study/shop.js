@@ -1,4 +1,4 @@
-import {bindTurn,previewTurn,stopTurn,reveal} from './motion.js'
+import {bindTurn,hintTurns,previewTurn,stopTurn,leaveCatalog,reveal} from './motion.js'
 import {products,shirtPrint} from '../src/data/catalog.js'
 import {byId,available,parseCart,totals,changeCount,lineKey,cartStorageKey} from '../src/scripts/model.js'
 
@@ -90,7 +90,7 @@ const indexItem=p=>`<article data-id="${p.id}" class="entry">
   <div class="record"><a class="ident" href="${catalogHref(p)}">${num(p)}<span>${e(caption(p))}</span>${prices(p)}</a>
   <div class="buy"></div></div></article>`
 function catalog(){
-  stopTurn()
+  leaveCatalog()
   const previous=$('.shop')
   const ids=new Set([...main.querySelectorAll('.item,.entry')].map(el=>el.dataset.id))
   document.title=pageTitle
@@ -145,10 +145,11 @@ function catalog(){
     purchase(p,$('.buy',el),false)
   })
   const mark=id=>main.querySelectorAll('[data-id]').forEach(n=>n.classList.toggle('match',n.dataset.id===id))
+  const turns=[]
   for(const node of main.querySelectorAll('[data-id]')){
     const product=byId.get(node.dataset.id)
     if(product.turntable){
-      bindTurn($('.picture',node),product,src,catalogFrames.get(product.id)??0,i=>catalogFrames.set(product.id,i))
+      turns.push(bindTurn($('.picture',node),product,src,catalogFrames.get(product.id)??0,i=>catalogFrames.set(product.id,i)))
     }
     node.onpointerenter=ev=>{
       if(ev.pointerType!=='mouse')return
@@ -162,6 +163,7 @@ function catalog(){
     node.onfocusin=()=>mark(node.dataset.id)
     node.onfocusout=()=>mark(null)
   }
+  hintTurns(turns)
 }
 function rememberProduct(p,choice,mode,writeMode=false){
   const next=productUrl(p,choice,mode)
@@ -466,7 +468,7 @@ function detail(p,state){
   }
 }
 function render(){
-  stopTurn()
+  leaveCatalog()
   const state=history.state||{}
   const p=current()
   const doc=docs[route().slice(1,-1)]

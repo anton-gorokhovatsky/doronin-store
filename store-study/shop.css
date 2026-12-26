@@ -16,9 +16,7 @@ button,input{background:transparent;border-radius:0}
 button:enabled,label:has(:enabled),a{cursor:pointer}
 button,.icon,.categories a,.small-links a,label span{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:44px;touch-action:manipulation}
 button>span,.categories a span,label span,.small-links a span{text-box-trim:trim-both;text-box-edge:cap alphabetic}
-/* Lowercase Plex labels have more ink below the cap centre than capitals. */
 @supports (text-box-trim:trim-both){
- .buy .add>span{position:relative;bottom:.16em}
  .small-links :is(button,a)>span{position:relative;bottom:.07em}
 }
 button:enabled:active,.icon:active{opacity:.6}
@@ -110,13 +108,15 @@ fieldset{min-width:0;display:flex;align-items:center;flex-wrap:wrap}
 }
 .buy .add,.buy label span{min-height:32px}
 .buy .add{margin-left:auto;padding-inline:0;text-transform:lowercase}
-.buy .add:enabled:is(:hover,:focus-visible) span{text-decoration:underline;text-underline-offset:.2em;text-decoration-color:#657526}
+.buy .add:enabled:hover span{text-decoration:underline;text-underline-offset:.2em;text-decoration-color:#657526}
 /* Keep the row height fixed when the action becomes visible. */
 .buy .add>svg{display:none}
 .buy .pending{visibility:hidden}
 @media(min-width:56.01em) and (hover:hover) and (pointer:fine){
  .entry:not(:hover,:has(:focus-visible),:has(.size input:checked)) .buy .add:not(:focus-visible){opacity:0;pointer-events:none}
- .buy .add:enabled span{background:var(--accent);color:var(--on-accent);box-shadow:0 .4em var(--accent),0 -.09em var(--accent)}
+ /* Measure from x-height to baseline, leaving room below for р and у. */
+ .buy .add>span{line-height:1;text-box-edge:ex alphabetic;padding:.49em .63em .64em;background:var(--accent);color:var(--on-accent)}
+ .buy .add:focus-visible{outline-offset:0}
 }
 @media(max-width:56em),(hover:none),(pointer:coarse){
  /* Keep the full touch target within the list, including its outer 5px. */

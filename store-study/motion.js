@@ -6,7 +6,7 @@ const ease = 'cubic-bezier(.22,1,.36,1)'
 document.addEventListener('pointerdown', () => { root.dataset.input = 'pointer' }, true)
 document.addEventListener('keydown', () => {
   root.dataset.input = 'keys'
-  stopTurn()
+  leaveCatalog()
 }, true)
 
 // Never delay a navigation or put a second, non-interactive page over the real one.
@@ -21,12 +21,16 @@ export function reveal(node, shift = 0) {
   ], {id:'reveal', duration:shift ? 210 : 160, easing:ease})
 }
 
-// A single, finite turn. Wait until the next seven angles and their dark
-// outlines are decoded. Return to the angle last chosen by touch.
-let current
-export function stopTurn() {
-  current?.abort()
+// Both automatic previews give control back on the very first input.
+let current, pendingHint
+export function stopTurn(event) {
+  current?.abort(event)
   current = null
+}
+export function leaveCatalog() {
+  pendingHint?.abort()
+  pendingHint = null
+  stopTurn()
 }
 for (const name of ['blur','pagehide','popstate','scroll']) window.addEventListener(name, stopTurn, {passive:true})
 document.addEventListener('visibilitychange', stopTurn)
@@ -39,17 +43,88 @@ function decode(url) {
   return img.decode().then(() => img)
 }
 
-// Decode the same thumbnail and, where needed, its outline for both inputs.
-function angle(product, i, thumbnail) {
-  const photo = decode(thumbnail(product, i, true))
-  if (root.dataset.theme !== 'dark' || root.hasAttribute('data-preview')) return photo
-  const outline = decode(new URL(`shapes/${product.id}/${i+1}.svg`,import.meta.url))
-  return Promise.all([photo,outline]).then(([frame]) => frame)
+// Show the gesture once per tab. A visitor who already dragged needs no hint.
+const hintKey = 'doronin.turnHint'
+const touch = matchMedia('(hover:none) and (pointer:coarse)')
+let seen = false
+try { seen = sessionStorage.getItem(hintKey) === '1' } catch {}
+function rememberTurn() {
+  if (seen) return
+  seen = true
+  pendingHint?.abort()
+  try { sessionStorage.setItem(hintKey,'1') } catch {}
+}
+
+export function hintTurns(items) {
+  if (!items.length || seen || !touch.matches || reduced.matches || navigator.connection?.saveData) return
+  pendingHint = new AbortController()
+  const {signal} = pendingHint
+  let timer, revision = 0
+  function pause() { clearTimeout(timer); revision++ }
+  function schedule() {
+    pause()
+    if (!document.hidden) timer = setTimeout(prepare, 620)
+  }
+  // Measure only after the catalog has come to rest, including a direct
+  // visit to the list or a zoom level where the row starts below the fold.
+  async function prepare() {
+    if (document.querySelector('dialog[open]') || root.dataset.input === 'keys') return
+    const top = document.querySelector('header').getBoundingClientRect().bottom
+    const visible = items.filter(({img}) => {
+      const box = img.getBoundingClientRect()
+      return box.height && Math.min(innerHeight,box.bottom) - Math.max(top,box.top) >= box.height * .7
+    })
+    if (!visible.length) return
+    const ticket = revision
+    const ready = await Promise.all(visible.map(async item => {
+      try {
+        const [angled, side] = await Promise.all([item.load(1),item.load(2)])
+        return {...item, frames:[item.img.src,angled.src,side.src]}
+      } catch { return null }
+    }))
+    if (signal.aborted || ticket !== revision) return
+    const group = ready.filter(Boolean)
+    if (!group.length) return
+    rememberTurn()
+    playHint(group)
+  }
+  signal.addEventListener('abort', pause, {once:true})
+  for (const name of ['scroll','resize','visibilitychange','pointerup','pointercancel']) {
+    window.addEventListener(name, schedule, {passive:true,signal})
+  }
+  document.addEventListener('pointerdown', pause, {signal,capture:true})
+  reduced.addEventListener('change', leaveCatalog, {signal})
+  touch.addEventListener('change', leaveCatalog, {signal})
+  schedule()
+}
+
+// One short wave using the same real angles as a swipe. No looping.
+function playHint(group) {
+  current = new AbortController()
+  const {signal} = current
+  const steps = [[0,1],[125,2],[325,1],[455,0]]
+  const stagger = 115
+  const timers = []
+  for (const [order, {img,frames,hold}] of group.entries()) {
+    let frame = 0
+    const show = i => { frame = i; img.src = frames[i] }
+    for (const [time,index] of steps) {
+      timers.push(setTimeout(() => show(index), order * stagger + time))
+    }
+    signal.addEventListener('abort', () => {
+      if (!frame) return
+      const input = signal.reason
+      if (input?.isPrimary && input.pointerType === 'touch' && img.parentElement.contains(input.target)) hold(frame)
+      else show(0)
+    }, {once:true})
+  }
+  timers.push(setTimeout(stopTurn, (group.length-1) * stagger + steps.at(-1)[0]))
+  signal.addEventListener('abort', () => timers.forEach(clearTimeout), {once:true})
 }
 
 export function previewTurn(img, product, thumbnail, first = 0) {
   if (!img || !mouse.matches || reduced.matches || navigator.connection?.saveData) return
-  stopTurn()
+  leaveCatalog()
   current = new AbortController()
   const {signal} = current
   const front = img.getAttribute('src')
@@ -62,7 +137,7 @@ export function previewTurn(img, product, thumbnail, first = 0) {
 
   async function start() {
     try {
-      const frames = await Promise.all(product.photos.map((_, i) => angle(product, i, thumbnail)))
+      const frames = await Promise.all(product.photos.map((_, i) => decode(thumbnail(product, i, true))))
       let index = 0
       function advance() {
         if (signal.aborted) return
@@ -83,8 +158,22 @@ export function bindTurn(picture, product, thumbnail, first, onFrame) {
   const img = picture.querySelector('img')
   const link = picture.closest('a')
   const count = product.photos.length
-  let frame = first, target = first, drag, moved = false, change = 0
+  let frame = first, target = first, held, drag, moved = false, change = 0
   picture.classList.add('turntable')
+  const request = i => decode(thumbnail(product, i, true))
+  function takeOver(i) {
+    frame = target = i
+    img.alt = product.photos[i]
+    onFrame(i)
+  }
+  // Only a tap or an intentional horizontal drag selects the frame under
+  // the finger. Scrolling, cancelling and pinching leave the cover intact.
+  function settleHint(accept) {
+    if (held === undefined) return
+    if (accept) takeOver(held)
+    else img.src = thumbnail(product, frame, true)
+    held = undefined
+  }
 
   link.addEventListener('pointerdown', event => {
     if (!event.isPrimary) return
@@ -92,7 +181,7 @@ export function bindTurn(picture, product, thumbnail, first, onFrame) {
     if (event.pointerType !== 'touch' || !picture.contains(event.target)) return
     // A second swipe can begin before the first requested image arrives.
     drag = {
-      id:event.pointerId, x:event.clientX, y:event.clientY, start:target,
+      id:event.pointerId, x:event.clientX, y:event.clientY, start:held ?? target,
       step:Math.max(16, Math.min(32, picture.clientWidth / count)),
       frames:[]
     }
@@ -106,7 +195,10 @@ export function bindTurn(picture, product, thumbnail, first, onFrame) {
       const dy = Math.abs(drag.y - event.clientY)
       if (Math.max(Math.abs(dx), dy) < 8) return
       moved = true
-      if (Math.abs(dx) <= dy * 1.15) { drag = null; return }
+      const horizontal = Math.abs(dx) > dy * 1.15
+      settleHint(horizontal)
+      if (!horizontal) { drag = null; return }
+      rememberTurn()
     }
     const steps = Math.sign(dx) * Math.round(Math.abs(dx) / drag.step)
     const next = ((drag.start + steps) % count + count) % count
@@ -114,24 +206,25 @@ export function bindTurn(picture, product, thumbnail, first, onFrame) {
     target = next
     const token = ++change
     if (frame === target) return
-    const load = i => drag.frames[i] ??= angle(product, i, thumbnail).catch(() => null)
+    const load = i => drag.frames[i] ??= request(i).catch(() => null)
     // Decode the requested side first. A late response must never rewind a turn.
     load(next).then(photo => {
       if (token !== change || !img.isConnected) return
       if (!photo) { target = frame; return }
-      frame = next
       img.src = photo.src
-      img.alt = product.photos[next]
-      onFrame(next)
+      takeOver(next)
     })
     if (!navigator.connection?.saveData) product.photos.forEach((_, i) => load(i))
   })
 
   picture.addEventListener('pointerup', event => {
-    if (drag?.id === event.pointerId) drag = null
+    if (drag?.id !== event.pointerId) return
+    settleHint(true)
+    drag = null
   })
   picture.addEventListener('pointercancel', event => {
     if (drag?.id !== event.pointerId) return
+    settleHint(false)
     if (moved) { change++; target = frame }
     drag = null
   })
@@ -140,4 +233,5 @@ export function bindTurn(picture, product, thumbnail, first, onFrame) {
     event.preventDefault()
     event.stopPropagation()
   })
+  return {img, load:request, hold:i=>{ held = i }}
 }
