@@ -27,10 +27,10 @@ export function stopTurn(event) {
   current?.abort(event)
   current = null
 }
-export function leaveCatalog() {
+export function leaveCatalog(reason) {
   pendingHint?.abort()
   pendingHint = null
-  stopTurn()
+  stopTurn(reason)
 }
 for (const name of ['blur','pagehide','popstate','scroll']) window.addEventListener(name, stopTurn, {passive:true})
 document.addEventListener('visibilitychange', stopTurn)
@@ -43,9 +43,8 @@ function decode(url) {
   return img.decode().then(() => img)
 }
 
-// Show the gesture once per tab. A visitor who already dragged needs no hint.
+// One hint per tab, shared by mouse and touch.
 const hintKey = 'doronin.turnHint'
-const touch = matchMedia('(hover:none) and (pointer:coarse)')
 let seen = false
 try { seen = sessionStorage.getItem(hintKey) === '1' } catch {}
 function rememberTurn() {
@@ -56,7 +55,7 @@ function rememberTurn() {
 }
 
 export function hintTurns(items) {
-  if (!items.length || seen || !touch.matches || reduced.matches || navigator.connection?.saveData) return
+  if (!items.length || seen || reduced.matches || navigator.connection?.saveData) return
   pendingHint = new AbortController()
   const {signal} = pendingHint
   let timer, revision = 0
@@ -94,7 +93,6 @@ export function hintTurns(items) {
   }
   document.addEventListener('pointerdown', pause, {signal,capture:true})
   reduced.addEventListener('change', leaveCatalog, {signal})
-  touch.addEventListener('change', leaveCatalog, {signal})
   schedule()
 }
 
@@ -114,6 +112,7 @@ function playHint(group) {
     signal.addEventListener('abort', () => {
       if (!frame) return
       const input = signal.reason
+      if (input === img) return // Hover continues from this angle.
       if (input?.isPrimary && input.pointerType === 'touch' && img.parentElement.contains(input.target)) hold(frame)
       else show(0)
     }, {once:true})
@@ -124,10 +123,10 @@ function playHint(group) {
 
 export function previewTurn(img, product, thumbnail, first = 0) {
   if (!img || !mouse.matches || reduced.matches || navigator.connection?.saveData) return
-  leaveCatalog()
+  leaveCatalog(img)
   current = new AbortController()
   const {signal} = current
-  const front = img.getAttribute('src')
+  const front = thumbnail(product, first, true)
   const theme = root.dataset.theme
   let timer = setTimeout(start, 90)
   signal.addEventListener('abort', () => {
@@ -138,13 +137,15 @@ export function previewTurn(img, product, thumbnail, first = 0) {
   async function start() {
     try {
       const frames = await Promise.all(product.photos.map((_, i) => decode(thumbnail(product, i, true))))
-      let index = 0
+      let index = frames.findIndex(frame => frame.src === img.src)
+      if (index < 0) index = first
       function advance() {
         if (signal.aborted) return
-        if (!img.isConnected || theme !== root.dataset.theme || ++index === frames.length) return stopTurn()
-        const next = (first + index) % frames.length
-        img.src = frames[next].src
-        timer = setTimeout(advance, next === frames.length / 2 ? 300 : 135)
+        index = (index + 1) % frames.length
+        if (!img.isConnected || theme !== root.dataset.theme || index === first) return stopTurn()
+        rememberTurn()
+        img.src = frames[index].src
+        timer = setTimeout(advance, index === frames.length / 2 ? 300 : 135)
       }
       advance()
     } catch { if (!signal.aborted) stopTurn() }

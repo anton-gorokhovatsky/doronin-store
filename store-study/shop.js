@@ -151,15 +151,23 @@ function catalog(){
     if(product.turntable){
       turns.push(bindTurn($('.picture',node),product,src,catalogFrames.get(product.id)??0,i=>catalogFrames.set(product.id,i)))
     }
-    node.onpointerenter=ev=>{
-      if(ev.pointerType!=='mouse')return
+    // A freshly rendered item can appear under a stationary cursor.
+    let hovered=false
+    node.onpointermove=ev=>{
+      if(hovered||ev.pointerType!=='mouse'||ev.buttons)return
+      hovered=true
       mark(product.id)
       if(product.turntable){
         const photo=$('.item[data-id="'+product.id+'"] img')||$('.mini img',node)
         previewTurn(photo,product,src,catalogFrames.get(product.id))
       }
     }
-    node.onpointerleave=()=>{mark(null);stopTurn()}
+    node.onpointerleave=ev=>{
+      if(!hovered||ev.pointerType!=='mouse')return
+      hovered=false
+      mark(null)
+      if(product.turntable)stopTurn()
+    }
     node.onfocusin=()=>mark(node.dataset.id)
     node.onfocusout=()=>mark(null)
   }
