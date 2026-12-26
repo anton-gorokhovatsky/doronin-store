@@ -34,6 +34,7 @@ const arrow = (name='next')=>icon(name)
 const close = (name,overlay=false) => `<button class="icon close${overlay?' glass':''}" data-close aria-label="${name}">${icon('close')}</button>`
 bag.insertAdjacentHTML('beforeend',icon('bag'))
 $('.back').innerHTML=icon('back')
+$('.density').innerHTML=icon('plus')
 const number = p => String(order.indexOf(p)+1).padStart(2,'0')
 const fitName={Ж:'Женский',М:'Мужской'}
 function href(p,c={}) {
@@ -102,8 +103,8 @@ function catalog(){
   const resize=()=>{
     const smaller=scale===last||(scale===1&&history.state?.shrinking)
     const next=scale+(smaller?-1:1)
-    dense.innerHTML=icon(smaller?'minus':'plus')
-    dense.style.setProperty('--progress',(scale+1)/(last+1))
+    $('path',dense).setAttribute('d',paths[smaller?'minus':'plus'])
+    dense.style.setProperty('--step',scale)
     const change=smaller?'Уменьшить фотографии':'Увеличить фотографии'
     const label=change+'. '+(!next?'Общий вид':next===2?'По одной вещи в ряду':!isSmall&&pane==='grid'?'По три вещи в ряду':'По две вещи в ряду')
     dense.title=label; dense.setAttribute('aria-label',label)
@@ -130,7 +131,7 @@ function catalog(){
   ${pane==='index'?'':`<div class="rack">${set.map(p=>productLink(p,pane,isSmall,scale===last)).join('')}</div>`}
   ${pane==='grid'?'':`<section class="index" aria-label="Список с ценами и размерами"><div class="lines">${set.map(indexItem).join('')}</div></section>`}
   </div>`
-  function update(opts,control,shrinking=false){
+  function update(opts,control,shrinking=history.state?.shrinking){
     const before=photoPositions()
     const listTop=$('.both .index')?.scrollTop||0
     const bar=$('header').getBoundingClientRect().bottom
@@ -286,12 +287,25 @@ function line(p, choice, extra) {
     <span>${e(caption(p))}${choice?.size ? `<small>${choice.fit ? fitName[choice.fit] + ' крой · ' : ''}${choice.size}</small>` : ''}</span>
     <span class="amount">${extra}</span></a>`
 }
+let basketOrigin
 function open(dialog, trigger) {
+  if(dialog===basket)basketOrigin={page:address(),id:trigger.closest('.entry')?.dataset.id}
   trigger.focus({preventScroll:true})
   if (!dialog.open) dialog.showModal()
   dialog.scrollTop = 0
   $('h2:not([hidden] *), [data-close]:not([hidden] *)', dialog).focus({preventScroll: true})
 }
+// A breakpoint can replace the catalog row or hide the original bag button.
+// Let native focus restoration and navigation take precedence.
+basket.addEventListener('close',()=>{
+  const lost=()=>document.activeElement===document.body||basket.contains(document.activeElement)
+  if(basket.open||!lost()||basketOrigin?.page!==address())return
+  if(basketOrigin.id)restore({...position(),focused:basketOrigin.id,fromIndex:true})
+  if(lost()){
+    const target=bag.getClientRects().length?bag:$('.dock')
+    target?.focus()
+  }
+})
 const request=application({
   basket,heading,home,receiver:basket.dataset.receiver,getCart:()=>cart,
   showCart:warning=>populate(warning),
@@ -790,7 +804,10 @@ document.addEventListener('click',ev=>{
   const sibling=link.hasAttribute('data-sibling')
   const state={home:prev.home,inFlow:true,source:address()}
   if(onIndex()&&catalogFrames.has(prev.focused))state.frame=catalogFrames.get(prev.focused)
-  if(link.hasAttribute('data-filter')&&$('.both .index'))state.listScroll=prev.listScroll
+  if(link.hasAttribute('data-filter')){
+    state.shrinking=prev.shrinking
+    state.listScroll=prev.listScroll
+  }
   if(link.hasAttribute('data-filter')||link.matches('.sign,[data-return],.missing a')){
     state.home=null
     state.inFlow=false
