@@ -5,6 +5,7 @@ const root = new URL('../', import.meta.url)
 const base = (root.protocol === 'file:' ? process.env.SITE_BASE_PATH || '' : root.pathname).replace(/\/$/, '')
 if (!/^(\/[a-zA-Z0-9_-]+)*$/.test(base)) throw new Error('Invalid site base path')
 export const homePath = base + '/'
+export const cartStorageKey = 'doronin.cart.v1'
 export const pagePath = slug => homePath + slug + (base ? '/' : '')
 
 export const byId = new Map(products.map(product => [product.id, product]))

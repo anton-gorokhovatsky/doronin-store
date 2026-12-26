@@ -1,5 +1,5 @@
 import {
-  homePath, byId, available, selectVariant, parseCart, changeCount, lineKey,
+  homePath, byId, available, selectVariant, parseCart, changeCount, lineKey, cartStorageKey as storageKey,
   totals, priceText, variantName, variantPath, photoPath,
 } from './model.js'
 import { gallery } from './gallery.js'
@@ -11,7 +11,6 @@ const lines = cart.querySelector('.lines')
 const toast = document.querySelector('.toast')
 const detail = document.querySelector('.detail')
 if (!detail) document.querySelector('.masthead').before(bag)
-const storageKey = 'doronin.cart.v1'
 let contents = []
 let timeout
 let lastTrigger
