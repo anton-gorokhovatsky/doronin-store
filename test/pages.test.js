@@ -5,7 +5,7 @@ import { renderPages } from '../src/pages.js'
 import { homePath } from '../src/scripts/model.js'
 import { pagesSite } from '../store-study/page.js'
 import { shopStyles } from '../store-study/styles.js'
-import { products } from '../src/data/catalog.js'
+import { products, cover } from '../src/data/catalog.js'
 
 test('На Pages сохранены прежние точки входа, внешний код и все документы', () => {
   const original = renderPages()
@@ -35,8 +35,23 @@ test('У витрины Pages есть все локальные начерта�
   for (const [, file] of fonts) assert.equal(readFileSync('store-study/' + file).toString('ascii', 0, 4), 'wOF2')
 })
 
+test('Для каждого ракурса в сетке каталога задан видимый верх вещи', () => {
+  const css = shopStyles()
+  for (const product of products) {
+    if (product.id === 'rug') continue
+    const frames = product.turntable ? product.photos.keys() : [cover(product)]
+    for (const frame of frames) {
+      const path = product.id + '/' + (frame + 1) + '-small.webp'
+      const rule = css.split('.rack img[src$="/' + path + '"]{--edge:')[1]
+      const percent = Number(rule?.split('%}')[0])
+      assert.ok(percent >= 0 && percent < 100, path)
+    }
+  }
+})
+
 test('На предметных фото используется либо готовая прозрачность, либо контур для тёмной темы', () => {
   const css = shopStyles()
+  const maskRules = css.split('\n').filter(line => line.includes('mask:url(')).join('\n')
   const masks = [...css.matchAll(/mask:url\("shapes\/([^"]+)\.svg"\)/g)].map(m => m[1])
   const expected = []
   function transparent(stem) {
@@ -44,7 +59,7 @@ test('На предметных фото используется либо го�
     // WebP extended header, alpha flag. A second CSS mask would clip the edge.
     assert.equal(image.toString('ascii', 12, 16), 'VP8X', stem)
     assert.ok(image[20] & 0x10, stem)
-    assert.ok(!css.includes('[src$="/' + stem + '.webp"]'), stem)
+    assert.ok(!maskRules.includes('[src$="/' + stem + '.webp"]'), stem)
   }
   for (const product of products) {
     if (product.id === 'rug') continue
@@ -56,9 +71,9 @@ test('На предметных фото используется либо го�
         continue
       }
       expected.push(stem)
-      assert.ok(css.includes('[src$="/' + stem + '.webp"]'))
+      assert.ok(maskRules.includes('[src$="/' + stem + '.webp"]'))
       if (product.turntable) transparent(stem + '-small')
-      else assert.ok(css.includes('[src$="/' + stem + '-small.webp"]'))
+      else assert.ok(maskRules.includes('[src$="/' + stem + '-small.webp"]'))
     }
   }
   assert.deepEqual(masks.sort(), expected.sort())

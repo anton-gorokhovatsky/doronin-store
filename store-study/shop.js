@@ -1,5 +1,5 @@
 import {bindTurn,hintTurns,previewTurn,stopTurn,leaveCatalog,reveal} from './motion.js'
-import {products,shirtPrint} from '../src/data/catalog.js'
+import {products,shirtPrint,cover} from '../src/data/catalog.js'
 import {byId,available,parseCart,totals,changeCount,lineKey,cartStorageKey} from '../src/scripts/model.js'
 
 const $ = (s, root=document) => root.querySelector(s)
@@ -31,7 +31,6 @@ const order=['wide-black','wide-pink','wide-white','tee','longsleeve','tank-men'
 const number = p => String(order.indexOf(p)+1).padStart(2,'0')
 const ink=p=>p.id.startsWith('wide-')
 const rug=p=>p.id==='rug'
-const cover=p=>ink(p)?1:0
 const tone=p=>p.label?.split(',')[0].replace('черный','чёрный')
 const caption=p=>p.id.startsWith('tank-')?p.label[0].toUpperCase()+p.label.slice(1)+' майка':
   ink(p)?p.name.slice(p.name.indexOf('«')+1,-1).replace('Черная','Чёрная'):p.id.startsWith('believe-')?'BELIVE · '+tone(p).replace(/(ый|ий)$/,'ая'):p.name

@@ -17,6 +17,10 @@ function patterned(name) {
 
 export const shirtPrint = 'ONLY DO SHIT YOU BELIVE IN'
 
+// The first wide-shirt photo is a portrait. Use the same garment frame
+// in the shop and when measuring the catalogue thumbnails.
+export const cover = product => product.id.startsWith('wide-') ? 1 : 0
+
 function believe(color) {
   return [
     color + ' футболка с белой надписью «' + shirtPrint + '» на спине',
