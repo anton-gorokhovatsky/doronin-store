@@ -1,0 +1,33 @@
+import {products,cover} from '../src/data/catalog.js'
+
+export const order=['wide-black','wide-pink','wide-white','tee','longsleeve','tank-men','tank-women','believe-pink','rug','believe-black'].map(id=>products.find(p=>p.id===id))
+export const ink=p=>p.id.startsWith('wide-')
+export const rug=p=>p.id==='rug'
+export const tone=p=>p.label?.split(',')[0].replace('черный','чёрный')
+export const caption=p=>p.id.startsWith('tank-')?p.label[0].toUpperCase()+p.label.slice(1)+' майка':
+  ink(p)?p.name.slice(p.name.indexOf('«')+1,-1).replace('Черная','Чёрная'):p.id.startsWith('believe-')?'BELIVE · '+tone(p).replace(/(ый|ий)$/,'ая'):p.name
+
+export const price=n=>n.toLocaleString('ru-RU')+' ₽'
+export const brand='Доронин в деле'
+export const notFound='Страница не найдена'
+const descriptions={
+  '/shipping-payment/':'Как оставить заявку и выбрать пункт выдачи Яндекс Маркета.',
+  '/return/':'Как вернуть товар и какие данные понадобятся.',
+  '/oferta/':'Условия заказа, оплаты, доставки и возврата товаров.',
+  '/policy/':'Какие данные собирает магазин и как их использует.',
+}
+export function pageInfo(path, product, doc){
+  const photo=product||order.find(p=>rug(p))
+  const title=product?caption(product):doc?.title
+  const description=product
+    ? price(product.price)+'. '+(product.turntable?caption(product)+' с ковровым узором':rug(product)?product.photos[0].split(' на борту')[0]:caption(product)+'. '+product.detail)+'.'
+    : descriptions[path] || 'Футболки с надписями. Футболка, майки и лонгслив с ковровым узором. И сам ковёр.'
+  return {
+    title:title?title+' — '+brand:brand+' — магазин',
+    description,
+    image:'share/'+photo.id+'.jpg',
+    alt:photo.photos[cover(photo)],
+    width:1200,
+    height:rug(photo)?799:1200,
+  }
+}

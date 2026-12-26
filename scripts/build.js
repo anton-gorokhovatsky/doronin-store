@@ -2,7 +2,7 @@ import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { renderPages } from '../src/pages.js'
 import { homePath } from '../src/scripts/model.js'
-import { pagesSite } from '../store-study/page.js'
+import { pagesSite, missingPage } from '../store-study/page.js'
 import { shopStyles } from '../store-study/styles.js'
 
 // The Pages workflow sets SITE_BASE_PATH, including when hosted at the root.
@@ -16,11 +16,13 @@ if (forPages) {
   for (const file of ['images', 'favicon.png']) {
     cpSync(join('public', file), join(out, file), { recursive: true })
   }
-  for (const file of ['store-study/fonts', 'store-study/shapes', 'store-study/theme.js',
-    'store-study/shop.js', 'store-study/motion.js',
+  for (const file of ['store-study/fonts', 'store-study/content.js', 'store-study/theme.js',
+    'store-study/shop.js', 'store-study/motion.js', 'store-study/application.js', 'store-study/request.js',
     'src/data/catalog.js', 'src/scripts/model.js']) {
     cpSync(file, join(out, file), { recursive: true })
   }
+  cpSync('store-study/share', join(out, 'share'), { recursive: true })
+  writeFileSync(join(out, '404.html'), missingPage(original))
   writeFileSync(join(out, 'store-study/shop.css'), shopStyles())
 } else {
   cpSync('public', out, { recursive: true })

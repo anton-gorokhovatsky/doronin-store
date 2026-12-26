@@ -21,6 +21,107 @@ export function reveal(node, shift = 0) {
   ], {id:'reveal', duration:shift ? 210 : 160, easing:ease})
 }
 
+// One measurement per visible photo, before replacing the DOM and after
+// restoring scroll. Read the actual transformed image, including a previous
+// move still in progress. The square garment may sit off-centre in its tile.
+const flights=new Set()
+const canMove=()=>root.dataset.input==='pointer'&&!reduced.matches&&!navigator.connection?.saveData
+export function photoPositions(){
+  if(!canMove())return
+  const top=document.querySelector('header').getBoundingClientRect().bottom
+  const photos=new Map()
+  for(const img of document.querySelectorAll('.shop .picture img,.detail[data-mode=thing] .view-photo img:not([aria-hidden])')){
+    const tile=img.closest('.picture')
+    const node=tile||img
+    const box=node.getBoundingClientRect()
+    if(!box.width||box.bottom<=top||box.top>=innerHeight||img.dataset.unavailable)continue
+    const r=img.getBoundingClientRect()
+    const width=Math.min(r.width,r.height)
+    if(!width)continue
+    const item=img.closest('[data-id]')
+    photos.set(item.dataset.id,{item,node,img,width,box,x:r.x+r.width/2,y:r.y+r.height/2,frame:img.src.replace(/-small\.webp$/,'.webp')})
+  }
+  return photos
+}
+
+function stopFlights(){
+  for(const a of flights)a.cancel()
+  flights.clear()
+}
+function fly(target,frames,timing,cleanup){
+  const a=target.animate(frames,timing)
+  flights.add(a)
+  a.onfinish=a.oncancel=()=>{
+    flights.delete(a)
+    cleanup?.()
+  }
+}
+document.addEventListener('keydown',stopFlights,true)
+document.addEventListener('pointerdown',event=>{
+  if(event.target.closest('.detail,[data-screen]'))stopFlights()
+},true)
+reduced.addEventListener('change',stopFlights)
+
+// Change the photograph's geometry without moving the header or controls.
+export function movePhotos(before){
+  if(!before?.size)return false
+  stopFlights()
+  const after=photoPositions()
+  if(!after?.size)return false
+  let moved=false
+  const previous=before.values().next().value.item.closest('.shop')
+  for(const [id,photo] of after){
+    const {node,box,img,width,x,y}=photo
+    const old=before.get(id)
+    // The catalog rug is cropped out of a scene that is shown whole in the gallery.
+    if(!old||old.frame!==photo.frame||id==='rug'&&(node===img||old.node===old.img)){
+      if(node!==img)reveal(node,6)
+      continue
+    }
+    // Scale around the real image centre, not the midpoint of the cell.
+    const scale=old.width/width
+    const dx=old.x-x+(x-box.x-box.width/2)*(1-scale)
+    const dy=old.y-y+(y-box.y-box.height/2)*(1-scale)
+    if(Math.abs(dx)<.5&&Math.abs(dy)<.5&&Math.abs(scale-1)<.002)continue
+    const enter=node===img
+    const shared=enter||old.node===old.img
+    // Let names and prices appear where the object settles. The side index
+    // stays visible when its layout is unchanged.
+    if(!enter){
+      for(const label of photo.item.querySelectorAll(':scope > .nr,:scope > .legend:not(.sr),:scope > .record')){
+        fly(label,[{opacity:0},{opacity:0,offset:.36},{opacity:1}],{duration:180})
+      }
+    }
+    const frames=[{transform:'translate('+dx+'px,'+dy+'px) scale('+scale+')'},{transform:'none'}]
+    const timing={id:'photo',duration:shared?280:240,easing:ease}
+    const targets=[node]
+    // Keep the decoded thumbnail until the original arrives, even if the
+    // network takes longer than the motion. Normal gallery retries own failures.
+    if(enter&&!img.complete&&old.img.naturalWidth){
+      const thumb=old.img
+      thumb.setAttribute('aria-hidden','true')
+      img.after(thumb)
+      img.addEventListener('load',()=>thumb.remove(),{once:true})
+      img.addEventListener('error',()=>thumb.remove(),{once:true})
+      targets.push(thumb)
+    }
+    for(const target of targets){
+      target.dataset.flight=shared?'shared':'layout'
+      fly(target,frames,timing,()=>{delete target.dataset.flight})
+    }
+    moved=true
+  }
+  if(moved&&previous?.classList.contains('grid')){
+    const index=document.querySelector('.both .index')
+    if(index)fly(index,[{opacity:0},{opacity:1}],{duration:180})
+  }
+  if(moved&&previous&&previous.className!==document.querySelector('.shop')?.className){
+    const footer=document.querySelector('footer')
+    if(footer.getBoundingClientRect().top<innerHeight)fly(footer,[{opacity:0},{opacity:1}],{duration:180})
+  }
+  return moved
+}
+
 // Both automatic previews give control back on the very first input.
 let current, pendingHint
 export function stopTurn(event) {
@@ -179,7 +280,8 @@ export function bindTurn(picture, product, thumbnail, first, onFrame) {
   link.addEventListener('pointerdown', event => {
     if (!event.isPrimary) return
     moved = false
-    if (event.pointerType !== 'touch' || !picture.contains(event.target)) return
+    if (event.pointerType !== 'touch' || !(picture.contains(event.target) ||
+      event.target===link&&picture.dataset.flight==='shared')) return
     // A second swipe can begin before the first requested image arrives.
     drag = {
       id:event.pointerId, x:event.clientX, y:event.clientY, start:held ?? target,
@@ -199,6 +301,7 @@ export function bindTurn(picture, product, thumbnail, first, onFrame) {
       const horizontal = Math.abs(dx) > dy * 1.15
       settleHint(horizontal)
       if (!horizontal) { drag = null; return }
+      stopFlights()
       rememberTurn()
     }
     const steps = Math.sign(dx) * Math.round(Math.abs(dx) / drag.step)

@@ -2,14 +2,27 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { renderPages } from '../src/pages.js'
-import { homePath } from '../src/scripts/model.js'
-import { pagesSite } from '../store-study/page.js'
+import { email, escape } from '../src/components.js'
+import { homePath, pagePath, productPath } from '../src/scripts/model.js'
+import { missingPage, pagesSite } from '../store-study/page.js'
+import { caption, order, price } from '../store-study/content.js'
 import { shopStyles } from '../store-study/styles.js'
 import { products, cover } from '../src/data/catalog.js'
 
-test('На Pages сохранены прежние точки входа, внешний код и все документы', () => {
-  const original = renderPages()
-  const deployed = pagesSite(original)
+const original = renderPages()
+const deployed = pagesSite(original)
+const missing = missingPage(original)
+const pages = [...deployed, ['404.html', missing]]
+const origin = 'https://anton-gorokhovatsky.github.io'
+const documents = ['oferta', 'policy', 'return', 'shipping-payment']
+const main = html => html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)[1]
+function heading(html) {
+  const headings = [...main(html).matchAll(/<h1\b[^>]*>(.*?)<\/h1>/g)]
+  assert.equal(headings.length, 1)
+  return headings[0][1]
+}
+
+test('На Pages сохранены прежние точки входа, локальные модули и все документы', () => {
   assert.deepEqual([...deployed.keys()], [...original.keys()])
   for (const [route, html] of deployed) {
     const target = route.slice(homePath.length).replace(/\/$/, '')
@@ -18,14 +31,150 @@ test('На Pages сохранены прежние точки входа, вне
     else assert.doesNotMatch(html, /data-entry=/)
     assert.ok(html.includes('href="' + homePath + 'store-study/shop.css"'))
     assert.ok(html.includes('src="' + homePath + 'store-study/shop.js"'))
+    const docs = JSON.parse(html.match(/id="documents" type="application\/json">([\s\S]*?)<\/script>/)[1])
+    assert.deepEqual(Object.keys(docs).sort(), documents)
+    for (const slug of documents) {
+      const source = original.get(pagePath(slug))
+      assert.ok(docs[slug].html.includes('<h1>' + docs[slug].title + '</h1>'), slug)
+      assert.ok(html.includes('href="' + homePath + slug + '/">' + docs[slug].title + '</a>'), slug)
+      if (slug === 'shipping-payment') {
+        assert.equal(docs[slug].title, heading(deployed.get(pagePath(slug))))
+        assert.match(docs[slug].html, /Платить на сайте не нужно/)
+        assert.match(docs[slug].html, /Яндекс Маркета/)
+      } else {
+        assert.equal(docs[slug].title, heading(source), slug)
+        const expected = slug === 'oferta'
+          ? main(source).replaceAll('«Оплата и доставка»', '«Заявка и доставка»')
+          : main(source)
+        assert.equal(docs[slug].html, expected, slug)
+        if (slug === 'oferta') assert.equal(expected.split('«Заявка и доставка»').length, 3)
+      }
+      if (route === pagePath(slug)) assert.ok(main(html).includes(docs[slug].html), slug)
+    }
+  }
+})
+
+test('В «Возврате» один заголовок, без повторного подзаголовка', () => {
+  const page = deployed.get(pagePath('return'))
+  assert.equal(heading(page), 'Возврат')
+  assert.doesNotMatch(main(page), /<h[2-6]\b[^>]*>\s*Возврат\s*<\/h[2-6]>/i)
+})
+
+test('Каждый из десяти товаров есть в витрине и статическом каталоге ровно один раз', () => {
+  assert.equal(order.length, 10)
+  assert.deepEqual(order.map(p => p.id).sort(), products.map(p => p.id).sort())
+  const links = [...main(deployed.get(homePath)).matchAll(/href="([^"]*\/tproduct\/[^"]+)"/g)]
+  assert.deepEqual(links.map(m => m[1]), order.map(p => homePath + 'tproduct/' + p.slug + '/'))
+})
+
+test('Страница 404 содержит самостоятельную ссылку к витрине без запуска магазина', () => {
+  assert.match(missing, /<title>Страница не найдена[^<]*<\/title>/)
+  assert.equal(heading(missing), 'Страница не найдена')
+  assert.match(main(missing), />404\./)
+  const link = main(missing).match(/<a\b[^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/)
+  assert.equal(link?.[1], homePath)
+  assert.equal(link[2].replace(/<[^>]+>/g, ''), 'К витрине')
+  assert.doesNotMatch(missing, /rel="canonical"|property="og:url"|store-study\/shop\.js/)
+})
+
+test('На Pages нет посторонних скриптов и ссылок на локальные материалы разработки', () => {
+  for (const [route, html] of pages) {
     const theme = html.indexOf('src="' + homePath + 'store-study/theme.js"')
-    assert.ok(theme >= 0 && theme < html.indexOf('store-study/shop.css'))
+    assert.ok(theme >= 0 && theme < html.indexOf('store-study/shop.css'), route)
     assert.doesNotMatch(html, /wordmark\.svg|turf\.webp|portrait(-masks)?\.js/)
     assert.doesNotMatch(html, /unsafe-inline|data-preview|localhost|127\.0\.0\.1|references\.html|compare\/|\.\.\/public\//)
-    const docs = JSON.parse(html.match(/id="documents" type="application\/json">([\s\S]*?)<\/script>/)[1])
-    assert.deepEqual(Object.keys(docs).sort(), ['oferta', 'policy', 'return', 'shipping-payment'])
-    for (const doc of Object.values(docs)) assert.ok(doc.html.includes('<h1>' + doc.title + '</h1>'))
+    assert.doesNotMatch(html, /<iframe\b|\son\w+=|(?:href|src)="javascript:|<link\b[^>]*rel="stylesheet"[^>]*href="(?:https?:)?\/\//i)
+    const policy = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1]
+    assert.match(policy, /default-src 'none';/)
+    assert.match(policy, /script-src 'self';/)
+    assert.match(policy, /style-src 'self';/)
+    assert.match(policy, /form-action 'none';/)
+    for (const [, sources] of policy.matchAll(/connect-src ([^;]+)/g)) {
+      for (const url of sources.split(/\s+/)) {
+        assert.match(url, /^https:\/\/script\.(?:google|googleusercontent)\.com(?:\/[A-Za-z0-9_/-]+)?$/)
+      }
+    }
+    const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
+    const executable = scripts.filter(([, attrs]) => !attrs.includes('type="application/json"'))
+    const expected = route === '404.html' ? ['theme.js'] : ['theme.js', 'shop.js']
+    assert.deepEqual(executable.map(([, attrs, body]) => {
+      assert.equal(body.trim(), '', route)
+      return attrs.match(/src="([^"]+)"/)?.[1]
+    }), expected.map(file => homePath + 'store-study/' + file), route)
   }
+})
+
+test('В конце подвала за почтой следует текстовая ссылка на автора', () => {
+  const author = 'https://gorokhovatsky.tech/?point=doronin'
+  for (const [route, html] of pages) {
+    const footer = html.match(/<footer>([\s\S]*?)<\/footer>/)[1]
+    assert.equal((html.match(/<ag-signature\b/g) || []).length, 1)
+    assert.ok(footer.includes('href="mailto:' + email + '"'))
+    const signature = footer.match(/href="mailto:[^"]+">[^<]+<\/a>\s*<ag-signature\b[^>]*>(.*?)<\/ag-signature>\s*<\/nav>\s*$/s)?.[1]
+    assert.match(signature, /^\s*<a\b[^>]*>[^<]+<\/a>\s*$/, route)
+    assert.ok(signature.includes('href="' + author + '"'), route)
+    assert.ok(signature.includes('rel="author"'), route)
+  }
+})
+
+// Read the dimensions of the baseline or progressive JPEG actually served.
+// No image library is needed by the Pages job.
+function jpegSize(path) {
+  const bytes = readFileSync(path)
+  assert.equal(bytes.readUInt16BE(0), 0xffd8, path)
+  assert.equal(bytes.readUInt16BE(bytes.length - 2), 0xffd9, path)
+  let offset = 2
+  while (offset + 9 < bytes.length) {
+    const marker = bytes.readUInt16BE(offset)
+    if (marker === 0xffc0 || marker === 0xffc2) {
+      return { width: bytes.readUInt16BE(offset + 7), height: bytes.readUInt16BE(offset + 5) }
+    }
+    if (marker === 0xffda) break
+    offset += 2 + bytes.readUInt16BE(offset + 2)
+  }
+  assert.fail('В JPEG не найден заголовок кадра ' + path)
+}
+
+test('В HTML каждой страницы есть заголовок, адрес, описание и JPEG для предпросмотра', () => {
+  const titles = new Set()
+  const descriptions = new Set()
+  for (const [route, html] of deployed) {
+    const head = html.match(/<head>([\s\S]*?)<\/head>/)[1]
+    const value = pattern => {
+      const matches = [...head.matchAll(pattern)]
+      assert.equal(matches.length, 1, route + ' ' + pattern)
+      const content = matches[0][1]
+      assert.ok(content.trim() && !/undefined|null/.test(content), route)
+      return content
+    }
+    const og = name => value(new RegExp('<meta property="og:' + name + '" content="([^"]+)"', 'g'))
+    const path = route.replace(/\/?$/, '/')
+    const canonical = value(/<link rel="canonical" href="([^"]+)"/g)
+    assert.equal(canonical, origin + path)
+    assert.equal(og('url'), canonical)
+    const title = value(/<title>([^<]+)<\/title>/g)
+    titles.add(title)
+    assert.equal(og('title'), title)
+    const description = value(/<meta name="description" content="([^"]+)"/g)
+    assert.equal(og('description'), description)
+    descriptions.add(description)
+    const item = products.find(p => productPath(p) === route)
+    if (item) {
+      assert.equal(heading(html), escape(caption(item)))
+      assert.ok(description.includes(price(item.price)), route)
+    }
+    if (route !== homePath) assert.ok(title.includes(heading(html)), route)
+    const photo = item || products.find(p => p.id === 'rug')
+    const file = 'share/' + photo.id + '.jpg'
+    assert.equal(og('image'), origin + homePath + file)
+    assert.equal(og('image:type'), 'image/jpeg')
+    assert.equal(og('image:alt'), escape(photo.photos[cover(photo)]))
+    const size = jpegSize('store-study/' + file)
+    assert.equal(Number(og('image:width')), size.width, file)
+    assert.equal(Number(og('image:height')), size.height, file)
+  }
+  assert.equal(titles.size, deployed.size)
+  assert.equal(descriptions.size, deployed.size)
 })
 
 test('У витрины Pages есть все локальные начертания IBM Plex Mono', () => {
@@ -35,31 +184,36 @@ test('У витрины Pages есть все локальные начерта�
   for (const [, file] of fonts) assert.equal(readFileSync('store-study/' + file).toString('ascii', 0, 4), 'wOF2')
 })
 
-test('Для каждого ракурса в сетке каталога задан видимый верх вещи', () => {
-  const css = shopStyles()
+test('Верх вещи совпадает у миниатюры и полноразмерного кадра в сетке каталога', () => {
+  const edges = JSON.parse(readFileSync('store-study/edges.json', 'utf8'))
+  const rules = shopStyles().split('\n').filter(line => line.includes('{--edge:'))
   for (const product of products) {
     if (product.id === 'rug') continue
     const frames = product.turntable ? product.photos.keys() : [cover(product)]
     for (const frame of frames) {
-      const path = product.id + '/' + (frame + 1) + '-small.webp'
-      const rule = css.split('.rack img[src$="/' + path + '"]{--edge:')[1]
-      const percent = Number(rule?.split('%}')[0])
-      assert.ok(percent >= 0 && percent < 100, path)
+      const stem = product.id + '/' + (frame + 1)
+      for (const suffix of ['', '-small']) {
+        const path = stem + suffix + '.webp'
+        const found = rules.filter(rule => rule.includes('.rack img[src$="/' + path + '"]'))
+        assert.equal(found.length, 1, path)
+        const percent = Number(found[0].match(/\{--edge:([\d.]+)%\}/)?.[1])
+        assert.ok(percent >= 0 && percent < 100, path)
+        assert.equal(percent, edges[stem] * 100, path)
+      }
     }
   }
 })
 
 test('На предметных фото используется либо готовая прозрачность, либо контур для тёмной темы', () => {
   const css = shopStyles()
-  const maskRules = css.split('\n').filter(line => line.includes('mask:url(')).join('\n')
-  const masks = [...css.matchAll(/mask:url\("shapes\/([^"]+)\.svg"\)/g)].map(m => m[1])
-  const expected = []
+  const masks = css.split('\n').filter(line => line.includes('mask:url('))
+  let expected = 0
   function transparent(stem) {
     const image = readFileSync('public/images/' + stem + '.webp')
     // WebP extended header, alpha flag. A second CSS mask would clip the edge.
     assert.equal(image.toString('ascii', 12, 16), 'VP8X', stem)
     assert.ok(image[20] & 0x10, stem)
-    assert.ok(!maskRules.includes('[src$="/' + stem + '.webp"]'), stem)
+    assert.ok(!masks.some(rule => rule.includes('[src$="/' + stem + '.webp"]')), stem)
   }
   for (const product of products) {
     if (product.id === 'rug') continue
@@ -70,12 +224,17 @@ test('На предметных фото используется либо го�
         transparent(stem + '-small')
         continue
       }
-      expected.push(stem)
-      assert.ok(maskRules.includes('[src$="/' + stem + '.webp"]'))
+      expected++
+      const rule = masks.find(line => line.includes('[src$="/' + stem + '.webp"]'))
+      assert.ok(rule?.includes('[data-theme=dark] img:not(.scene img)'), stem)
+      const encoded = rule.match(/mask:url\("data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)"\)/)?.[1]
+      const svg = readFileSync('store-study/shapes/' + stem + '.svg')
+      assert.ok(encoded === svg.toString('base64'), stem)
       if (product.turntable) transparent(stem + '-small')
-      else assert.ok(maskRules.includes('[src$="/' + stem + '-small.webp"]'))
+      else assert.ok(rule.includes('[src$="/' + stem + '-small.webp"]'), stem)
     }
   }
-  assert.deepEqual(masks.sort(), expected.sort())
+  assert.equal(masks.length, expected)
+  assert.doesNotMatch(css, /url\("shapes\//)
   assert.ok(css.includes('img:not(.scene img)'))
 })
