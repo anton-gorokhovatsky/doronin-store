@@ -410,7 +410,7 @@ body:has(dialog[open]){overflow:hidden}
 .bar h2,.total{text-transform:uppercase}
 .order{--thumb:64px;--gutter:1em;margin-bottom:1.6rem;font-size:.9rem}
 .row img{width:var(--thumb);aspect-ratio:1;object-fit:contain;grid-row:span 2;align-self:start}
-.row{display:grid;grid-template-columns:var(--thumb) minmax(0,1fr) max-content;gap:0 var(--gutter);align-items:baseline;min-height:44px}
+.row{display:grid;grid-template-columns:var(--thumb) minmax(0,1fr) max-content;gap:0 var(--gutter);align-items:start;min-height:44px}
 .row>span{padding-top:.28em}
 .row:hover>span:not(.amount){text-decoration:underline;text-underline-offset:.18em}
 .row .amount{white-space:nowrap;justify-self:end}
