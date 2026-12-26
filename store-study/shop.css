@@ -54,20 +54,28 @@ header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-he
 .item:is([data-id=tee],[data-id^=tank]){--photo-scale:.84}
 .carpet{--rug-scale:2}
 .carpet img{clip-path:polygon(28.4% 21.9%,76.5% 22.2%,74.4% 53.6%,65% 53.4%,60% 53.4%,45% 53.7%,39.5% 53.4%,29.5% 53.7%);transform-origin:52% 37.7%;transform:translate(-2%,12.3%) scale(var(--rug-scale))}
-/* In vertical margins 100% is the item width. Square photos fit the
-   shorter side. Use the cover's collar for every angle of a turn. */
+/* Use one clearance for the whole row, independent of the current
+   photo or angle. Percentages in vertical margins refer to item width. */
 .item{
- --frame-height:100%;--photo-scale:.81;--collar:.37;
- --headroom:calc(var(--frame-height) * .5 - min(100%,var(--frame-height)) * var(--photo-scale) * var(--collar))
+ --frame-height:100%;--row-rise:.38;
+ --headroom:calc(var(--frame-height) * .5 - min(100%,var(--frame-height)) * var(--row-rise))
 }
-.item:is([data-id=tee],[data-id=tank-men]){--collar:.45}
-/* The rug's top edge is (37.7% - 21.9%) × 2 above its centre. */
-.item[data-id=rug]{--headroom:calc(var(--frame-height) * var(--rug-center,.5) - var(--rug-width,100%) * .316)}
+.scale-0.all .item:nth-child(-n+3),.scale-1 .item:nth-child(-n+2){--row-rise:.30}
+/* In the 3–4–3 layout the top of the rug sets the line for all three. */
+@container(min-width:19rem){
+ .scale-0.all .item:nth-last-child(-n+3){--headroom:calc(var(--frame-height) * var(--rug-center,.5) - var(--rug-width) * .316)}
+}
+.scale-1.all .item:nth-last-child(-n+2){--row-rise:.316}
 .nr{font-size:var(--small);padding-inline:1px}
 .item>.nr{
  display:block;position:relative;z-index:1;width:max-content;line-height:1.35;
- --overlap:calc(var(--headroom) - .5em);
+ --clearance:var(--headroom);
+ --overlap:calc(var(--clearance) - .5em);
  margin:max(0px,calc(var(--overlap) - 1.35em)) auto calc(-1 * var(--overlap))
+}
+/* Fractional grid tracks can otherwise put adjacent digits a pixel apart. */
+@supports (margin:round(1px,1px)){
+ .item>.nr{--clearance:round(var(--headroom),1px)}
 }
 .both .item{grid-column:span 4}
 .both:not(.all) .item{grid-column:span 3}
@@ -271,7 +279,8 @@ body:has(dialog[open]){overflow:hidden}
  .grid.scale-0 .item{--photo-scale:.76}
  @container(min-width:19rem){
    .grid.scale-0 .rack{grid-template-columns:repeat(12,minmax(0,1fr));gap:22px .9vw}
-  .grid.scale-0 .item{grid-column:span 4;--frame-height:min(29vw,146px);--rug-width:min(100%,160px)}
+  .grid.scale-0 .item{grid-column:span 4;--frame-height:min(29vw,146px);--rug-width:min(100%,160px);--row-rise:.44}
+  .grid.scale-0 .item:nth-child(-n+3){--row-rise:.28}
   .grid.scale-0.all .item:nth-child(n+4):nth-child(-n+7){grid-column:span 3}
   .grid.scale-0:not(.all) .item:nth-child(4),.grid.scale-0:not(.all) .item:nth-child(5){grid-column:span 6}
   .grid.scale-0 .item>.nr{margin-top:max(0px,var(--overlap))}
