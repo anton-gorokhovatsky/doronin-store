@@ -1,4 +1,4 @@
-import {bindPortrait} from './portrait.js'
+import {previewTurn,stopTurn,reveal} from './motion.js'
 import {products,shirtPrint} from '../src/data/catalog.js'
 import {byId,available,parseCart,totals,changeCount,lineKey,cartStorageKey} from '../src/scripts/model.js'
 
@@ -16,8 +16,8 @@ function prices(p,plain=false){
   if(plain)return old ? current+' вместо '+old : current
   return `<span class="price">${current}${old ? ` <span class="sr">вместо </span><s>${old}</s>` : ''}</span>`
 }
-const src = (p,i,thumb=false) => assets+'images/'+p.id+'/'+(i+1)+(thumb && i<2 && !rug(p) ? '-small':'')+'.webp'
-const paths={prev:'M15.5 5.5 9 12l6.5 6.5',next:'M8.5 5.5 15 12l-6.5 6.5',plus:'M4 12h16M12 4v16',minus:'M4 12h16',
+const src = (p,i,thumb=false) => assets+'images/'+p.id+'/'+(i+1)+(thumb && (i<2||p.turntable) && !rug(p) ? '-small':'')+'.webp'
+const paths={back:'M21 12H4M11 5l-7 7 7 7',prev:'M15.5 5.5 9 12l6.5 6.5',next:'M8.5 5.5 15 12l-6.5 6.5',plus:'M4 12h16M12 4v16',minus:'M4 12h16',
   close:'M5 5 19 19M5 19 19 5',list:'M4 7h16M4 12h16M4 17h16',bag:'M6 9h12l1 10-1 1H6l-1-1zM9 9V7a3 3 0 0 1 6 0v2',
   grid:'M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z',
   add:'M5 8h14l1 12-1 1H5l-1-1zM9 8V6a3 3 0 0 1 6 0v2M12 11v7m-3.5-3.5h7'}
@@ -25,12 +25,11 @@ const icon = key => `<svg aria-hidden="true" width="24" height="24" viewBox="0 0
 const arrow = (name='next')=>icon(name)
 const close = name => `<button class="icon close" data-close aria-label="${name}">${icon('close')}</button>`
 bag.insertAdjacentHTML('beforeend',icon('bag'))
-$('.back').innerHTML=icon('prev')
+$('.back').innerHTML=icon('back')
 const docLinks = () => Object.keys(docs).map(k=>`<a href="#/${k}/">${docs[k].title}</a>`).join('')
 const order=['wide-black','wide-pink','wide-white','tee','longsleeve','tank-men','tank-women','believe-pink','rug','believe-black'].map(id=>byId.get(id))
 const number = p => String(order.indexOf(p)+1).padStart(2,'0')
 const ink=p=>p.id.startsWith('wide-')
-const isPattern=p=>p.photos.length===8
 const rug=p=>p.id==='rug'
 const cover=p=>ink(p)?1:0
 const tone=p=>p.label?.split(',')[0].replace('черный','чёрный')
@@ -44,8 +43,19 @@ function href(p,c={}) {
   return '#/tproduct/'+p.slug+'/'+(q.size?'?'+q:'')
 }
 const query=()=>new URLSearchParams(location.hash.split('?')[1])
+// Browsing a different cut must not discard the size chosen for the first one.
 const selected=new Map()
-const choiceFor=p=>selected.get(p.id)||{size:'',fit:''}
+function saveChoice(p,{fit,size}){
+  const sizes=selected.get(p.id)?.sizes||new Map()
+  sizes.set(fit,size)
+  selected.set(p.id,{fit,sizes})
+}
+function choiceFor(p,filter='all'){
+  const choice=selected.get(p.id)
+  const fit=p.fits&&filter!=='all'?(filter==='men'?'М':'Ж'):choice?.fit||''
+  return {fit,size:choice?.sizes.get(fit)||''}
+}
+const catalogHref=p=>href(p,choiceFor(p,settings().filter))
 const compact=matchMedia('(max-width: 56em)')
 const pageTitle='Доронин в деле — магазин'
 const filterLabels={all:'Всё',men:'Мужское',women:'Женское'}
@@ -71,14 +81,17 @@ const picture=p=>{
 }
 const num=p=>`<span class="nr">${number(p)}.</span>`
 function productLink(p){
-  return `<a class="item" href="${href(p)}" data-id="${p.id}" aria-label="${number(p)}. ${e(caption(p))}, ${prices(p,true)}">
+  return `<a class="item" href="${catalogHref(p)}" data-id="${p.id}" aria-label="${number(p)}. ${e(caption(p))}, ${prices(p,true)}">
     ${num(p)}${picture(p)}<span class="legend"><span>${e(caption(p))}</span>${prices(p)}</span></a>`
 }
 const indexItem=p=>`<article data-id="${p.id}" class="entry">
-  <a class="mini" href="${href(p)}" aria-label="${e(caption(p))}" tabindex="-1">${picture(p)}</a>
-  <div class="record"><a class="ident" href="${href(p)}">${num(p)}<span>${e(caption(p))}</span>${prices(p)}</a>
+  <a class="mini" href="${catalogHref(p)}" aria-label="${e(caption(p))}" tabindex="-1">${picture(p)}</a>
+  <div class="record"><a class="ident" href="${catalogHref(p)}">${num(p)}<span>${e(caption(p))}</span>${prices(p)}</a>
   <div class="buy"></div></div></article>`
 function catalog(){
+  stopTurn()
+  const previous=$('.shop')
+  const ids=new Set([...main.querySelectorAll('.item,.entry')].map(el=>el.dataset.id))
   document.title=pageTitle
   const prefs=settings(), {filter,view,zoom}=prefs
   const set=stock(filter)
@@ -93,18 +106,33 @@ function catalog(){
     dense.title=label; dense.setAttribute('aria-label',label)
     dense.onclick=()=>update({...prefs,zoom:scale+(smaller?-1:1)},dense,smaller)
   }
-  dense.hidden=pane==='index'
+  dense.disabled=pane==='index'
   layout.hidden=false
   layout.innerHTML=icon(pane==='grid'?'list':'grid')
   const label=pane==='grid'?'Показать список с ценами и размерами':'Показать сетку товаров'
   layout.title=label;layout.setAttribute('aria-label',label)
   layout.onclick=()=>update({...prefs,view:pane==='grid'?(isSmall?'index':'both'):'grid',zoom:isSmall?zoom:0},layout)
   resize()
-  $('.categories').innerHTML=Object.entries(filterLabels).map(([key,title])=>`<a data-filter="${key}" ${filter===key?'aria-current="page"':''} href="${e(homeUrl({...prefs,filter:key}))}"><span>${title}</span></a>`).join('')
+  const nav=$('.categories')
+  if(!nav.querySelector('[data-filter]')){
+    nav.innerHTML=Object.entries(filterLabels).map(([key,title])=>`<a data-filter="${key}"><span>${title}</span></a>`).join('')
+  }
+  for(const a of nav.children){
+    const key=a.dataset.filter
+    a.href=homeUrl({...prefs,filter:key})
+    if(filter===key)a.setAttribute('aria-current','page')
+    else a.removeAttribute('aria-current')
+  }
   main.innerHTML=`<h1 class="sr">Доронин в деле. Магазин</h1><div class="shop ${pane} scale-${scale} ${filter}">
   ${pane==='index'?'':`<div class="rack">${set.map(productLink).join('')}</div>`}
   ${pane==='grid'?'':`<section class="index" aria-label="Список с ценами и размерами">${set.map(indexItem).join('')}</section>`}
   </div>`
+  if(previous){
+    if(!previous.classList.contains(pane)||!previous.classList.contains('scale-'+scale))reveal($('.shop'))
+    else for(const node of main.querySelectorAll('.item,.entry')){
+      if(!ids.has(node.dataset.id))reveal(node,6)
+    }
+  }
   function update(opts,control,shrinking=false){
     history.replaceState({...history.state,shrinking},'',homeUrl(opts))
     catalog()
@@ -117,8 +145,16 @@ function catalog(){
   })
   const mark=id=>main.querySelectorAll('[data-id]').forEach(n=>n.classList.toggle('match',n.dataset.id===id))
   for(const node of main.querySelectorAll('[data-id]')){
-    node.onpointerenter=ev=>{if(ev.pointerType==='mouse')mark(node.dataset.id)}
-    node.onpointerleave=()=>mark(null)
+    const product=byId.get(node.dataset.id)
+    node.onpointerenter=ev=>{
+      if(ev.pointerType!=='mouse')return
+      mark(product.id)
+      if(product.turntable){
+        const photo=$('.item[data-id="'+product.id+'"] img')||$('.mini img',node)
+        previewTurn(photo,product,src)
+      }
+    }
+    node.onpointerleave=()=>{mark(null);stopTurn()}
     node.onfocusin=()=>mark(node.dataset.id)
     node.onfocusout=()=>mark(null)
   }
@@ -131,14 +167,9 @@ function rememberProduct(p,choice,mode,writeMode=false){
 }
 function purchase(p,box,full){
   const attr=full?'detail-':'row-'
-  const c={...choiceFor(p)}
-  const filter=settings().filter
-  const filtered=!full&&p.fits&&filter!=='all'
-  if(filtered){
-    const fixed=filter==='men'?'М':'Ж'
-    if(c.fit!==fixed)c.size=''
-    c.fit=fixed
-  }
+  const filter=full?'all':settings().filter
+  const filtered=p.fits&&filter!=='all'
+  const c={...choiceFor(p,filter)}
   const choice=(name,values,label)=>`<fieldset class="${name}"><legend class="sr">${label}</legend>
     ${values.map(v=>`<label><input type="radio" name="${attr+p.id+name}" data-choice="${name}" value="${v}"><span>${name==='fit'?fitName[v]:v}</span></label>`).join('')}
   </fieldset>`
@@ -162,7 +193,7 @@ function purchase(p,box,full){
     add.classList.toggle('pending',!!need)
     $('span',add).textContent=full?action:'В корзину'
     if(need&&full)add.setAttribute('aria-label',action+'. '+caption(p))
-    if(!filtered||c.size)selected.set(p.id,{...c})
+    if(!filtered||c.size)saveChoice(p,c)
     issue.textContent=''
     if(full)rememberProduct(p,c,history.state?.mode||query().get('mode'))
   }
@@ -170,8 +201,12 @@ function purchase(p,box,full){
     const n=ev.target
     if(!n.dataset.choice)return
     c[n.dataset.choice]=n.value
+    if(n.dataset.choice==='fit')c.size=selected.get(p.id)?.sizes.get(c.fit) || c.size
     if(!available(p,c.size,c.fit))c.size=''
     draw()
+    if(!full)for(const link of main.querySelectorAll(`.item[data-id="${p.id}"],.entry[data-id="${p.id}"] a`)){
+      link.href=href(p,c)
+    }
   }
   add.onclick=()=>{
     if((p.fits&&!c.fit)||!available(p,c.size,c.fit)){
@@ -258,7 +293,7 @@ function gallery(p, firstFrame) {
   const panel = $('.gallery')
   const pic = $('.view-photo img', panel)
   const count = p.photos.length
-  const patterned = isPattern(p)
+  const patterned = p.turntable
   const arrows = `<div class="pager">
     <button class="icon" data-step="-1" aria-label="Предыдущее фото">${arrow('prev')}</button>
     <output aria-live="polite"></output>
@@ -362,7 +397,7 @@ function detail(p,state){
   if(q.has('fit')||q.has('size')){
     const fit=Object.hasOwn(p.fits||{},q.get('fit'))?q.get('fit'):''
     const size=q.get('size')||''
-    selected.set(p.id,{fit,size:(!p.fits||fit)&&available(p,size,fit)?size:''})
+    saveChoice(p,{fit,size:(!p.fits||fit)&&available(p,size,fit)?size:''})
   }
   document.title=caption(p)+' — Доронин в деле'
   const modes=[['thing','Вещь'],['sheet','Все фото']]
@@ -395,7 +430,6 @@ function detail(p,state){
       <a href="#/shipping-payment/">Оплата и доставка</a> · <a href="#/return/">Возврат</a>
       </div>
     </section></article>`
-  if(p.id==='wide-pink')bindPortrait($('.scene .portrait'))
   purchase(p,$('.purchase'),true)
   gallery(p,state.frame??cover(p))
   const reflect=(mode,writeMode=false)=>{
@@ -408,7 +442,12 @@ function detail(p,state){
     }
     rememberProduct(p,choiceFor(p),active,writeMode)
   }
-  for(const button of screens.querySelectorAll('button'))button.onclick=()=>{reflect(button.dataset.screen,true);scrollTo(0,0)}
+  for(const button of screens.querySelectorAll('button'))button.onclick=()=>{
+    if(button.getAttribute('aria-pressed')==='true')return
+    reflect(button.dataset.screen,true)
+    scrollTo(0,0)
+    reveal($('.detail>:is(.gallery,.sheet,.scene):not([hidden])'))
+  }
   reflect(state.mode||q.get('mode'))
   if(state.expanded){$('#spec').hidden=false;$('.facts').setAttribute('aria-expanded','true')}
   $('.facts').onclick=ev=>{
@@ -416,10 +455,14 @@ function detail(p,state){
     spec.hidden=!spec.hidden
     ev.currentTarget.setAttribute('aria-expanded',!spec.hidden)
     history.replaceState({...history.state,expanded:!spec.hidden},'')
-    if(!spec.hidden)spec.scrollIntoView({block:'nearest'})
+    if(!spec.hidden){
+      reveal(spec,4)
+      spec.scrollIntoView({block:'nearest'})
+    }
   }
 }
 function render(){
+  stopTurn()
   const state=history.state||{}
   const p=current()
   const doc=docs[route().slice(1,-1)]
@@ -428,7 +471,7 @@ function render(){
   $('.back').hidden=isShop
   $('.back').setAttribute('aria-label',state.inFlow?'Назад':'К витрине')
   $('.back').href=state.source||state.home?.hash||'#/'
-  $('.categories').innerHTML=''
+  if(!isShop)$('.categories').innerHTML=''
   $('.categories').setAttribute('aria-label',p?'Просмотр товара':'Каталог')
   $('footer').hidden=!!p
   if(p)detail(p,state)
@@ -436,7 +479,7 @@ function render(){
     document.title=doc.title+' — Доронин в деле'
     main.innerHTML=`<div class="document"><p class="demo">Это демоверсия. Заказы пока не принимаются.</p>${doc.html}</div>`
   }else catalog()
-  if(!p)$('footer').innerHTML=`<nav><a class="sign" href="#/" aria-label="Доронин в деле. К витрине"><img src="${assets}wordmark.svg" alt="" width="90" height="39"></a>${docLinks()}<a href="mailto:7249541@mail.ru">7249541@mail.ru</a></nav>`
+  if(!p)$('footer').innerHTML=`<nav><a class="sign" href="#/" aria-label="Доронин в деле. К витрине">Доронин в деле</a>${docLinks()}<a href="mailto:7249541@mail.ru">7249541@mail.ru</a></nav>`
   bagText()
   scrollTo(0,state.scroll||0)
   const target=state.focused&&[...main.querySelectorAll('[data-id]')].find(x=>x.dataset.id===state.focused&&x.classList.contains(state.fromIndex?'entry':'item'))
@@ -445,7 +488,7 @@ function render(){
     a.focus({preventScroll:true})
     const r=a.getBoundingClientRect()
     if(r.bottom<64||r.top>innerHeight)a.scrollIntoView({block:'center'})
-  }else if(location.hash)main.focus({preventScroll:true})
+  }else if(location.hash&&!$('.categories').contains(document.activeElement))main.focus({preventScroll:true})
 }
 history.scrollRestoration='manual'
 document.addEventListener('click',ev=>{
@@ -485,17 +528,11 @@ document.addEventListener('click',ev=>{
     state.inFlow=prev.inFlow
   }
   if(Object.hasOwn(docs,link.hash.slice(2,-1)))state.source=location.hash||'#/'
-  const item=link.closest('[data-id]')?.dataset.id
-  let address=link.hash
-  if(onIndex()&&byId.get(item)?.fits&&settings().filter!=='all'){
-    const fit=settings().filter==='men'?'М':'Ж',p=byId.get(item)
-    const saved=choiceFor(p)
-    address=href(p,{fit,size:saved.fit===fit?saved.size:''})
-  }
+  const address=link.hash
   history[sibling?'replaceState':'pushState'](state,'',address)
   render()
   if(sibling)$('[data-sibling][aria-current]')?.focus({preventScroll:true})
-  if(link.dataset.filter)$('[data-filter][aria-current]')?.focus({preventScroll:true})
+  if(!link.dataset.filter)reveal(main,sibling?0:5)
 })
 window.addEventListener('popstate',()=>{
   for(const modal of document.querySelectorAll('dialog[open]'))modal.close()
@@ -503,6 +540,9 @@ window.addEventListener('popstate',()=>{
 })
 compact.addEventListener('change',()=>{if(onIndex())catalog()})
 document.addEventListener('keydown',ev=>{
-  if(ev.key==='Escape'&&!$('dialog[open]')&&!onIndex())$('.back').click()
+  if(ev.key!=='Escape'||$('dialog[open]')||onIndex())return
+  const expanded=$('.facts[aria-expanded=true]')
+  if(expanded){expanded.click();expanded.focus();return}
+  $('.back').click()
 })
 render()

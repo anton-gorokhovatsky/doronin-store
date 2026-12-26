@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { renderPages } from '../src/pages.js'
 import { homePath } from '../src/scripts/model.js'
 import { pagesSite } from '../store-study/page.js'
+import { shopStyles } from '../store-study/styles.js'
+import { products } from '../src/data/catalog.js'
 
 test('На Pages сохранены прежние точки входа, внешний код и все документы', () => {
   const original = renderPages()
@@ -16,6 +18,9 @@ test('На Pages сохранены прежние точки входа, вне
     else assert.doesNotMatch(html, /data-entry=/)
     assert.ok(html.includes('href="' + homePath + 'store-study/shop.css"'))
     assert.ok(html.includes('src="' + homePath + 'store-study/shop.js"'))
+    const theme = html.indexOf('src="' + homePath + 'store-study/theme.js"')
+    assert.ok(theme >= 0 && theme < html.indexOf('store-study/shop.css'))
+    assert.doesNotMatch(html, /wordmark\.svg|turf\.webp|portrait(-masks)?\.js/)
     assert.doesNotMatch(html, /unsafe-inline|data-preview|localhost|127\.0\.0\.1|references\.html|compare\/|\.\.\/public\//)
     const docs = JSON.parse(html.match(/id="documents" type="application\/json">([\s\S]*?)<\/script>/)[1])
     assert.deepEqual(Object.keys(docs).sort(), ['oferta', 'policy', 'return', 'shipping-payment'])
@@ -28,4 +33,24 @@ test('У витрины Pages есть все локальные начерта�
   const fonts = [...css.matchAll(/url\((fonts\/[^)]+\.woff2)\)/g)]
   assert.equal(fonts.length, 3)
   for (const [, file] of fonts) assert.equal(readFileSync('store-study/' + file).toString('ascii', 0, 4), 'wOF2')
+})
+
+test('У каждого ракурса есть контур для тёмной темы и миниатюра для показа по кругу', () => {
+  const css = shopStyles()
+  const masks = [...css.matchAll(/mask:url\("shapes\/([^"]+)\.svg"\)/g)].map(m => m[1])
+  const expected = []
+  for (const product of products) {
+    if (product.id === 'rug') continue
+    for (let n = product.id.startsWith('wide-') ? 2 : 1; n <= product.photos.length; n++) {
+      const stem = product.id + '/' + n
+      expected.push(stem)
+      assert.ok(css.includes('[src$="/' + stem + '.webp"]'))
+      if (!product.turntable) continue
+      assert.ok(css.includes('[src$="/' + stem + '-small.webp"]'))
+      const image = readFileSync('public/images/' + stem + '-small.webp')
+      assert.equal(image.toString('ascii', 8, 12), 'WEBP')
+    }
+  }
+  assert.deepEqual(masks.sort(), expected.sort())
+  assert.ok(css.includes('img:not(.scene img)'))
 })

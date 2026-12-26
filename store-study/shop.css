@@ -1,7 +1,10 @@
 @font-face{font-family:Plex;src:url(fonts/ibm-plex-mono-latin-400-normal.woff2);font-display:swap}
 @font-face{font-family:Plex;src:url(fonts/ibm-plex-mono-cyrillic-400-normal.woff2);font-display:swap;unicode-range:U+0400-045F,U+2116}
 @font-face{font-family:Plex;src:url(fonts/ibm-plex-mono-latin-ext-400-normal.woff2);font-display:swap;unicode-range:U+20BD}
-:root{--ink:#101010;--grey:#676767;--accent:#e2ff70;--bar:max(64px,4rem);--pad:clamp(16px,1.35vw,32px);--micro:.8125rem;--small:clamp(var(--micro),.97vw,1.15rem);font:400 100%/1.35 Plex,monospace;-webkit-text-size-adjust:100%;color:var(--ink);background:white;scroll-padding-block:var(--bar) 15px}
+:root{color-scheme:light;--surface:#fff;--ink:#101010;--grey:#676767;--muted:#eee;--dot:#969696;--danger:#a33126;--focus:#485dcb;--accent:#e2ff70;--on-accent:#101010;--bar:max(64px,4rem);--pad:clamp(16px,1.35vw,32px);--micro:.8125rem;--small:clamp(var(--micro),.97vw,1.15rem);font:400 100%/1.35 Plex,monospace;-webkit-text-size-adjust:100%;color:var(--ink);background:var(--surface);scroll-padding-block:var(--bar) 15px}
+:root[data-theme=dark]{color-scheme:dark;--surface:#262626;--ink:#f7f7f5;--grey:#b9b9b9;--muted:#3b3b3b;--dot:#898989;--focus:#aabfff;--danger:#ff8b79}
+[data-theme=dark] :is(.picture,.view-photo) img{mix-blend-mode:normal}
+[data-theme=dark] .picture:not(.carpet),[data-theme=dark] .view-photo{isolation:isolate}
 *{box-sizing:border-box}
 body,h1,h2,h3,p,button,fieldset,legend,dialog{margin:0;padding:0;border:0}
 body{overflow-wrap:anywhere;container-type:inline-size}
@@ -16,22 +19,29 @@ button>span,.categories a span,label span,.small-links a span{text-box-trim:trim
 /* Lowercase Plex labels have more ink below the cap centre than capitals. */
 @supports (text-box-trim:trim-both){
  .buy .add>span{position:relative;bottom:.16em}
- .small-links :is(button,a)>span,.primary>span{position:relative;bottom:.07em}
+ .small-links :is(button,a)>span{position:relative;bottom:.07em}
 }
 button:enabled:active,.icon:active{opacity:.6}
-:focus-visible,label:has(:focus-visible) span{outline:2px solid #485dcb;outline-offset:2px}
+:focus-visible,label:has(:focus-visible) span{outline:2px solid var(--focus);outline-offset:2px}
 main:focus,h2:focus{outline:none}
 .sr,.skip:not(:focus),input[type=radio],.gallery output{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.skip:focus{position:fixed;top:.5em;left:.5em;z-index:10;background:white}
+.skip:focus{position:fixed;top:.5em;left:.5em;z-index:10;background:var(--surface)}
 .icon{width:44px;flex-shrink:0}
 .icon svg{width:24px}
-header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:var(--bar);position:sticky;z-index:4;top:0;background:#fff;padding-inline:4px}
+.density:disabled{visibility:hidden}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:var(--bar);position:sticky;z-index:4;top:0;background:var(--surface);padding-inline:4px}
 .categories{grid-column:2;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;text-transform:uppercase;column-gap:.8em}
 .categories a,.categories button{color:var(--grey);min-width:44px;text-transform:inherit}
-.categories [aria-current],.categories [aria-pressed=true],.categories :is(a,button):hover{color:#000}
-.categories [aria-current] span,.categories [aria-pressed=true] span{box-shadow:0 2px var(--accent)}
+.leads{display:flex;align-items:center}
+.theme[aria-pressed=true] svg{transform:rotate(180deg)}
+.categories :is(a,button) span{position:relative;isolation:isolate}
+.categories :is(a,button) span::before{content:"";position:absolute;inset:-.28em -.18em;background:var(--accent);z-index:-1;transform-origin:left;transform:scaleX(0)}
+.categories :is([aria-current],[aria-pressed=true]){color:var(--on-accent)}
+.categories :is([aria-current],[aria-pressed=true]) span::before{transform:scaleX(1)}
+@media(hover:hover) and (pointer:fine){.categories :is(a,button):not([aria-current],[aria-pressed=true]):hover{color:var(--ink)}}
 .tools{display:flex;align-items:center;justify-content:flex-end;grid-column:3}
-.bag{width:auto;min-width:44px;padding-inline:10px;gap:4px}
+.bag{position:relative}
+.bag .counter:not(:empty){position:absolute;bottom:calc(50% + 11px);right:0;font-size:.75rem;line-height:1;min-width:1.3em;padding:.2em .18em;white-space:nowrap;background:var(--accent);color:var(--on-accent);pointer-events:none}
 .counter:empty{display:none}
 .counter:not(:empty){font-size:.875rem}
 .dock span,.bag span{font-variant-numeric:tabular-nums}
@@ -89,8 +99,8 @@ fieldset{min-width:0;display:flex;align-items:center;flex-wrap:wrap}
 .choose label{position:relative}
 .choose label span{width:100%;padding-inline:.5em;min-width:2.4em}
 .choose label:first-of-type{margin-left:-.5em}
-.choose label:has(input:checked) span{background-color:var(--accent);color:var(--ink)}
-.choose label:has(input:disabled){cursor:default;color:var(--grey);text-decoration:line-through;text-decoration-color:#9c1b15}
+.choose label:has(input:checked) span{background-color:var(--accent);color:var(--on-accent)}
+.choose label:has(input:disabled){cursor:default;color:var(--grey);text-decoration:line-through;text-decoration-color:var(--danger)}
 .buy .add,.buy label span{min-height:32px}
 .buy .add{margin-left:auto;padding-inline:0;text-transform:lowercase}
 .buy .add:enabled:is(:hover,:focus-visible) span{text-decoration:underline;text-underline-offset:.2em;text-decoration-color:#657526}
@@ -99,7 +109,7 @@ fieldset{min-width:0;display:flex;align-items:center;flex-wrap:wrap}
 .buy .pending{visibility:hidden}
 @media(min-width:56.01em) and (hover:hover) and (pointer:fine){
  .entry:not(:hover,:has(:focus-visible),:has(.size input:checked)) .buy .add:not(:focus-visible){opacity:0;pointer-events:none}
- .buy .add:enabled span{background:var(--accent);box-shadow:0 .4em var(--accent),0 -.09em var(--accent)}
+ .buy .add:enabled span{background:var(--accent);color:var(--on-accent);box-shadow:0 .4em var(--accent),0 -.09em var(--accent)}
 }
 @media(max-width:56em),(hover:none),(pointer:coarse){
  /* Keep the full touch target within the list, including its outer 5px. */
@@ -109,19 +119,20 @@ fieldset{min-width:0;display:flex;align-items:center;flex-wrap:wrap}
  .buy .add{width:44px;min-height:44px;position:absolute;top:0;right:calc(-1 * var(--outset,0px))}
  .buy .add>span{display:none}
  .buy .add>svg{display:block;width:22px;height:22px;stroke-width:1.7}
- .buy .choose:has(input:checked) .add:enabled{background:var(--accent)}
+ .buy .choose:has(input:checked) .add:enabled{background:var(--accent);color:var(--on-accent)}
  .buy fieldset{margin-top:-.45em}
  .buy .choose{justify-content:flex-start}
  .entry{min-height:54px}
 }
-.buy .choose label:has(input:checked) span{background:none;text-decoration:underline;text-underline-offset:.2em}
+.buy .choose label:has(input:checked) span{background:none;color:var(--ink);text-decoration:underline;text-underline-offset:.2em}
 .choose label:has(input:disabled) span{position:relative}
-.choose label:has(input:disabled) span::after{position:absolute;content:"";height:1.5px;width:1em;background:#ac4236;transform:rotate(46deg)}
+.choose label:has(input:disabled) span::after{position:absolute;content:"";height:1.5px;width:1em;background:var(--danger);transform:rotate(46deg)}
 .buy fieldset.fit:has(input:checked){flex-basis:100%}
-.issue{color:#8e2222;font-size:var(--small)}
+.issue{color:var(--danger);font-size:var(--small)}
 footer{padding:clamp(60px,10svh,165px) var(--pad) 2rem;color:var(--grey);text-transform:uppercase;font-size:var(--micro)}
 footer nav{display:flex;justify-content:center;gap:0 2em;flex-wrap:wrap}
-footer a{padding:.75em 0;display:flex;align-items:center;min-height:44px}
+footer a{padding:.75em 0;display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px}
+footer .sign{color:var(--ink);letter-spacing:-.03em}
 footer a:hover,.document a:hover,.small-links a:hover,.small-links button:hover,label:has(:enabled):hover span{text-decoration:underline;text-underline-offset:.24em}
 @media (hover:hover){.item:hover img{opacity:.94}}
 .detail{display:flex;flex-direction:column;min-height:calc(100svh - var(--bar));align-items:center;padding:0 var(--pad) 1.5rem}
@@ -131,8 +142,8 @@ footer a:hover,.document a:hover,.small-links a:hover,.small-links button:hover,
 .view-photo img{width:100%;height:100%;position:absolute;object-fit:contain;max-height:min(60svh,780px);mix-blend-mode:multiply}
 .dots{display:flex;justify-content:center;align-items:center;min-height:44px}
 .dots button{width:27px}
-.dots span{display:block;width:5px;height:5px;border-radius:50%;background:#c9c9c9}
-.dots [aria-pressed=true] span{background:black}
+.dots span{display:block;width:5px;height:5px;border-radius:50%;background:var(--dot)}
+.dots [aria-pressed=true] span{background:var(--ink)}
 .nav-photo .pager{position:absolute;inset:0 0 44px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
 .nav-photo button{pointer-events:all}
 .details{width:min(100%,31rem);margin:0 auto;text-align:center}
@@ -144,8 +155,9 @@ footer a:hover,.document a:hover,.small-links a:hover,.small-links button:hover,
 .purchase label{flex:auto;min-width:44px}
 .purchase label span{padding-inline:.25em}
 .purchase label:first-of-type{margin-left:0}
-.purchase .add,.primary{width:100%;background:var(--accent);min-height:48px;text-transform:uppercase;padding:.78em .75em;line-height:1.42}
-.purchase .pending{background:#eee;color:#555}
+.purchase .add,.primary{width:100%;background:var(--accent);color:var(--on-accent);min-height:48px;text-transform:uppercase;padding:.78em .75em;line-height:1.42}
+.primary{flex-shrink:0}
+.purchase .pending{background:var(--muted);color:var(--grey)}
 .small-links{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 1.1em;font-size:var(--small)}
 .small-links nav{display:flex;gap:1em}
 .small-links [aria-current]{text-decoration:underline;text-underline-offset:.2em}
@@ -157,7 +169,7 @@ footer a:hover,.document a:hover,.small-links a:hover,.small-links button:hover,
 .sheet button{display:flex;width:100%;margin-top:.6em}
 .sheet button:enabled{cursor:zoom-in}
 .sheet img{width:100%;aspect-ratio:1;object-fit:contain}
-.detail[data-mode=sheet] .details{background:white;padding:16px 0;align-self:center}
+.detail[data-mode=sheet] .details{background:var(--surface);padding:16px 0;align-self:center}
 @media(min-width:56.01em){
   .detail[data-mode=sheet] .sheet{grid-template-columns:repeat(4,minmax(0,1fr));gap:15px 20px}
   .detail[data-mode=sheet] .sheet img{height:min(28svh,21vw);object-fit:contain}
@@ -168,35 +180,14 @@ footer a:hover,.document a:hover,.small-links a:hover,.small-links button:hover,
 .scene .portrait{min-width:0}
 .type-crop{display:none;position:relative;overflow:hidden}
 @media(min-width:56.01em){
-  .scene:has(.type-crop) :is(.portrait,.depth){width:39%;object-position:center 25%}
+  .scene:has(.type-crop) .portrait{width:39%;object-position:center 25%}
   .type-crop{display:block;width:61%;background:white}
   .scene .type-crop img{position:absolute;left:50%;top:44%;width:155%;max-width:none;height:auto;min-height:110%;transform:translate(-52%,-62%);object-position:center 63%}
   [data-id=wide-black] .scene .type-crop img{width:157%;transform:translate(-49%,-68%)}
   .detail[data-mode=scene]:has(.type-crop){justify-content:end}
   .detail[data-mode=scene]:has(.type-crop) .details{margin-left:39%;align-self:center}
- .detail[data-mode=scene]:has(#spec:not([hidden])) .type-crop img{top:29%}
 }
 .scene img{width:100%;height:100%;object-fit:cover;object-position:50% 35%}
-/* The photo is always under the effect and supplies every visible pixel of the sitter.
-   Only the open part of the mask permits the second plane to show through. */
-.depth{position:absolute;inset:0 auto 0 0;overflow:hidden;container-type:size;pointer-events:none;display:none}
-@media(min-width:56.01em) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
- .detail[data-id=wide-pink][data-mode=scene] .depth{display:block}
-}
-.depth-window{
- position:absolute;top:25%;left:50%;transform:translate(-50%,-25%);
- width:max(100%,55.78125cqh);aspect-ratio:714/1280;
- mask:url(portrait-subject.svg) center center/100% 100% no-repeat;
- opacity:0;transition:opacity 85ms linear 140ms
-}
-.depth .ground{position:absolute;inset:0;transform-origin:50% 64%;transition:transform 230ms cubic-bezier(.16,.68,.28,1)}
-.depth .ground img{position:absolute;inset:0;object-fit:fill;max-width:none;user-select:none;pointer-events:none}
-.depth .recovery{mask:url(portrait-patch.svg) center center/100% 100% no-repeat}
-/* Extra turf outside the frame only, so the edges don't reflect the line or repeat a seam. */
-.depth .ground::before{content:"";position:absolute;inset:0 -5%;background:url(turf.webp) 0 0/90.9091% 100% repeat-x}
-.depth .ground .field{mask-image:linear-gradient(90deg,transparent 0,#000 1.1%,#000 99%,transparent 100%)}
-.depth.tracking:not(.paused) .depth-window{opacity:1;transition:opacity 100ms linear}
-.depth.paused .ground{transform:none!important}
 .detail[data-mode=scene]{position:relative;padding:0}
 @media(min-width:56.01em){
  .detail[data-id=rug][data-mode=scene]{justify-content:flex-end}
@@ -208,10 +199,12 @@ footer a:hover,.document a:hover,.small-links a:hover,.small-links button:hover,
  .detail[data-id=rug] .scene img{height:min(100%,180vw);object-position:53% center}
 }
 .detail[data-mode=scene] .details{position:relative;align-self:start;width:min(29em,100% - var(--pad) * 2);background:rgb(8 8 8/.89);color:white;margin:1.2em var(--pad);padding:1.2em;text-align:left}
-.detail[data-mode=scene] .add:not(:disabled){color:black}
-.detail[data-mode=scene] .details .dock{color:black}
+.detail[data-mode=scene] .details{--focus:#aabfff;--danger:#ff8b79;display:flex;flex-direction:column}
+/* Open towards the photograph. The price, buy button and disclosure stay put. */
+.detail[data-mode=scene] #spec{order:-1;padding-top:0}
+.detail[data-mode=scene] .details .dock{color:var(--ink)}
 .detail[data-mode=scene] .heading s{color:#ddd}
-.dock{display:none;min-height:48px;align-items:center;gap:.45em;background:white}
+.dock{display:none;min-height:48px;align-items:center;gap:.45em;background:var(--surface)}
 @media(max-width:56em){
  .purchase .dock{display:inline-flex;flex:0 0 4.5rem}
  .purchase .add{flex:1}
@@ -220,8 +213,9 @@ footer a:hover,.document a:hover,.small-links a:hover,.small-links button:hover,
  header:has(.categories:empty) .bag{display:inline-flex}
  .detail[data-mode=scene] .details{padding:.86em}
 }
-dialog{background:white;color:var(--ink);margin:auto;width:min(100%,32rem);max-width:100vw;max-height:100dvh;overscroll-behavior:contain}
+dialog{background:var(--surface);color:var(--ink);margin:auto;width:min(100%,32rem);max-width:100vw;max-height:100dvh;overscroll-behavior:contain}
 dialog::backdrop{background:#0005}
+dialog:not([open]),dialog:not([open])::backdrop{pointer-events:none}
 body:has(dialog[open]){overflow:hidden}
 #basket{margin:0 0 0 auto;min-height:100dvh;padding:1.3rem;display:none}
 #basket[open]{display:flex;flex-direction:column}
@@ -270,21 +264,21 @@ body:has(dialog[open]){overflow:hidden}
  .index .buy .add,.index .buy label span{min-height:44px}
  .sheet{grid-template-columns:repeat(2,minmax(0,1fr))}
  .detail[data-mode=scene]{justify-content:flex-end}
- .detail[data-mode=scene] .details{margin-top:46svh}
- .detail[data-mode=scene]:has(#spec:not([hidden])) .scene img{height:calc(100svh - var(--bar))}
- .detail[data-mode=scene]:has(#spec:not([hidden])) .details{margin-top:74svh}
- .detail[data-id=rug][data-mode=scene]:has(#spec:not([hidden])) .scene img{height:min(180vw,calc(100svh - var(--bar)))}
+ /* Leave the print visible above the collapsed panel on short phones. */
+ .detail[data-mode=scene]:has(.type-crop){min-height:max(100svh - var(--bar),min(100vw,26rem) + 20rem)}
+ .detail[data-mode=scene] .details{margin-top:clamp(9rem,100svh - var(--bar) - 24rem,46svh)}
  .sheet .frame{font-size:var(--micro)}
  .scene img{object-position:center}
  .nav-photo .pager{display:none}
  footer nav{column-gap:1rem;font-size:var(--micro)}
  .categories{font-size:.875rem;gap:.4em}
  .tools{flex-wrap:wrap}
- .categories [aria-current] span,.categories [aria-pressed=true] span{box-shadow:none;text-decoration:underline;text-underline-offset:.27em}
- .tools .icon{min-width:38px;width:auto;padding-inline:7px}
+ header{--slot:clamp(38px,11vw,44px);grid-template-columns:1fr minmax(0,auto) 1fr}
+ header .icon{width:var(--slot)}
+ footer .sign{flex-basis:100%}
 }
 @container(max-width:26rem){
- header{grid-template-columns:auto 1fr auto}
+ header{grid-template-columns:calc(2 * var(--slot,44px)) 1fr calc(2 * var(--slot,44px))}
  .categories{font-size:var(--micro);gap:.5em}
  .categories :is(a,button){min-width:32px}
  .shop.index .mini{width:15%}
@@ -312,7 +306,9 @@ body:has(dialog[open]){overflow:hidden}
  .sheet{grid-template-columns:1fr}
  .shop.index .mini{display:none}
  .categories{flex-direction:column}
- header{position:static}
+ header{position:static;grid-template-columns:1fr auto 1fr}
+ .leads{flex-wrap:wrap}
+ .leads .density{display:none}
  .heading{flex-wrap:wrap}
  .shop.index .ident{grid-template-columns:max-content minmax(0,1fr);align-items:baseline;row-gap:.2em;min-width:0}
  .shop.index .ident .price{grid-column:2;align-items:flex-start}
@@ -324,12 +320,10 @@ body:has(dialog[open]){overflow:hidden}
  .details{overflow-wrap:anywhere}
  .scene img{object-position:50% 15%;height:70svh}
  .detail[data-mode=scene] .details{margin-top:61svh}
- .detail[data-mode=scene]:has(#spec:not([hidden])) .scene img{height:70svh}
  .purchase .add{flex-basis:100%}
  .purchase label{flex-basis:max-content}
  .purchase .dock{display:none}
  header:has(.back:not([hidden])) .bag{display:inline-flex}
- .density{visibility:hidden}
  .add{padding-inline:.25em}
  .shop.index{--gutter:12px;margin-block:0}
  .dots button{width:23px}
@@ -341,6 +335,35 @@ body:has(dialog[open]){overflow:hidden}
  .small-links nav{flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:no-preference){
- .match .nr{transition:background .1s}
- .item img{transition:opacity .15s}
+ :root{--out:cubic-bezier(.22,1,.36,1);--turn:cubic-bezier(.65,0,.2,1)}
+ .item img{transition:opacity .12s}
+ [data-input=pointer] .categories span::before{transition:transform 150ms var(--out)}
+ [data-input=pointer] .icon svg{transition:scale 130ms var(--out),transform 230ms var(--turn)}
+ [data-input=pointer] :is(button:enabled,.icon,.choose label span){transition:scale 130ms var(--out),opacity 110ms}
+ [data-input=pointer] .icon:active svg,
+ [data-input=pointer] :is(.adjust button,.dots button,.choose label:has(:enabled) span):active{scale:.91}
+ [data-input=pointer] :is(.purchase .add:enabled,.primary):active{scale:.985}
+ [data-input=pointer] .dots span{transition:transform 160ms var(--out)}
+ [data-input=pointer] .dots [aria-pressed=true] span{transform:scale(1.38)}
+ @media(hover:hover) and (pointer:fine){
+    .buy .add:enabled{transition:opacity 105ms var(--out)}
+ }
+ /* Keep native dialog focus and Escape handling. Display changes immediately
+    on browsers without discrete transitions. */
+ [data-input=pointer] #basket{
+   transform:translateX(100%);
+   transition:transform 180ms var(--out),display 180ms allow-discrete,overlay 180ms allow-discrete
+ }
+ [data-input=pointer] #basket[open]{
+   transform:none;transition-duration:260ms;transition-timing-function:cubic-bezier(.32,.72,0,1)
+ }
+ [data-input=pointer] dialog::backdrop{
+   opacity:0;transition:opacity 170ms,display 170ms allow-discrete,overlay 170ms allow-discrete
+ }
+ [data-input=pointer] dialog[open]::backdrop{opacity:1}
+ [data-input=pointer] #viewer[open]{opacity:1;transition:opacity 150ms var(--out)}
+ @starting-style{
+   [data-input=pointer] #basket[open]{transform:translateX(100%)}
+   [data-input=pointer] dialog[open]::backdrop,[data-input=pointer] #viewer[open]{opacity:0}
+ }
 }

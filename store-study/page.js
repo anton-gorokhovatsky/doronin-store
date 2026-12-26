@@ -9,7 +9,7 @@ function documentData(pages) {
   return JSON.stringify(docs).replaceAll('<', '\\u003c')
 }
 
-function shell({assets, documents, entry = '', preview = false, style, script}) {
+function shell({assets, documents, entry = '', preview = false, style, script, theme}) {
   const policy = preview
     ? "script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file: data:; font-src 'self' file:"
     : "script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'"
@@ -22,12 +22,18 @@ function shell({assets, documents, entry = '', preview = false, style, script}) 
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; ${policy}; form-action 'none'; base-uri 'none'">
 <title>Доронин в деле — магазин</title>
 <link rel="icon" href="${assets}favicon.png">
+${theme}
 ${style}
 </head><body>
 <a class="skip" href="#main">К основному содержанию</a>
 <header>
+<div class="leads">
 <button class="density icon"></button>
 <a class="back icon" href="#/" data-return aria-label="К витрине" hidden></a>
+<button class="theme icon" aria-label="Тёмная тема" aria-pressed="false">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="currentColor" d="M12 4a8 8 0 0 0 0 16Z"/></svg>
+</button>
+</div>
 <nav class="categories" aria-label="Каталог"></nav>
 <div class="tools"><button class="layout icon" aria-label="Список"></button><button class="bag icon" aria-haspopup="dialog"><span class="counter"></span></button></div>
 </header>
@@ -41,11 +47,12 @@ ${script}
 </body></html>\n`
 }
 
-export function previewPage(pages, css, js) {
+export function previewPage(pages, css, js, theme) {
   return shell({
     preview: true,
     assets: '../public/',
     documents: documentData(pages),
+    theme: `<script>${theme}</script>`,
     style: `<style>\n${css}</style>`,
     script: `<script>${js.replaceAll('</script>', '<\\/script>')}</script>`,
   })
@@ -61,6 +68,7 @@ export function pagesSite(pages) {
       assets: homePath,
       entry: path ? '/' + path + '/' : '',
       documents,
+      theme: `<script src="${homePath}store-study/theme.js"></script>`,
       style: `<link rel="stylesheet" href="${homePath}store-study/shop.css">`,
       script: `<script type="module" src="${homePath}store-study/shop.js"></script>`,
     }))

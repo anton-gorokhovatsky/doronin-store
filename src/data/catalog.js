@@ -1,5 +1,5 @@
 // The gallery order is also the order in the mobile carousel.
-// The first two photos form the regular and hover states in the catalog.
+// Only consecutive views shot around the same garment form a turntable.
 const angles = [
   'вид спереди, на груди надпись «Тренируйся, б%&#ь → тогда и получится!»',
   'вид спереди в три четверти',
@@ -12,7 +12,7 @@ const angles = [
 ]
 
 function patterned(name) {
-  return angles.map(angle => name + ' с ковровым узором, ' + angle)
+  return { turntable: true, photos: angles.map(angle => name + ' с ковровым узором, ' + angle) }
 }
 
 export const shirtPrint = 'ONLY DO SHIT YOU BELIVE IN'
@@ -50,22 +50,22 @@ export const products = [
   {
     id: 'tee', slug: '720539011572-futbolka', name: 'Футболка', price: 4500,
     label: 'унисекс', sizes: ['XS', 'S', 'M', 'L', 'XXL', 'XXXL'], soldOut: ['L'],
-    photos: patterned('Футболка'),
+    ...patterned('Футболка'),
   },
   {
     id: 'tank-men', slug: '926632770312-maika', name: 'Майка', price: 5500,
     label: 'мужская', sizes: ['S', 'M', 'XL', 'XXL', 'XXXL'], soldOut: ['XL'],
-    photos: patterned('Мужская майка'),
+    ...patterned('Мужская майка'),
   },
   {
     id: 'tank-women', slug: '558538919702-maika', name: 'Майка', price: 5500,
-    label: 'женская', sizes: ['XS', 'S', 'M'], photos: patterned('Женская майка'),
+    label: 'женская', sizes: ['XS', 'S', 'M'], ...patterned('Женская майка'),
   },
   {
     id: 'longsleeve', slug: '147757691682-longsliv', name: 'Лонгслив', price: 6500,
     label: 'мужской или женский', sizes: ['XS', 'S', 'M', 'L'],
     fits: { 'Ж': ['XS', 'S'], 'М': ['S', 'M'] },
-    photos: patterned('Лонгслив'),
+    ...patterned('Лонгслив'),
   },
   {
     id: 'believe-pink', slug: '310718837142-futbolka-only-do-shit-you-believe-in',
