@@ -39,7 +39,9 @@ test('На Pages сохранены прежние точки входа, лок
       assert.ok(html.includes('href="' + homePath + slug + '/">' + docs[slug].title + '</a>'), slug)
       if (slug === 'shipping-payment') {
         assert.equal(docs[slug].title, heading(deployed.get(pagePath(slug))))
-        assert.match(docs[slug].html, /Платить на сайте не нужно/)
+        assert.match(docs[slug].html, /«Оставить заявку»/)
+        assert.match(docs[slug].html, /Менеджер проверит наличие вещей/)
+        assert.doesNotMatch(docs[slug].html, /Платить\s+на\s+сайте\s+не\s+нужно/)
         assert.match(docs[slug].html, /Яндекс Маркета/)
       } else {
         assert.equal(docs[slug].title, heading(source), slug)

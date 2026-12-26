@@ -115,7 +115,7 @@ export function movePhotos(before){
     const index=document.querySelector('.both .index')
     if(index)fly(index,[{opacity:0},{opacity:1}],{duration:180})
   }
-  if(moved&&previous&&previous.className!==document.querySelector('.shop')?.className){
+  if(moved&&previous&&!previous.classList.contains('both')&&previous.className!==document.querySelector('.shop')?.className){
     const footer=document.querySelector('footer')
     if(footer.getBoundingClientRect().top<innerHeight)fly(footer,[{opacity:0},{opacity:1}],{duration:180})
   }

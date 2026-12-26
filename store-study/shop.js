@@ -102,8 +102,8 @@ function catalog(){
   const resize=()=>{
     const smaller=scale===last||(scale===1&&history.state?.shrinking)
     const next=scale+(smaller?-1:1)
-    const steps=Array.from({length:last+1},(_,i)=>i===scale?'<i class="here"></i>':'<i></i>')
-    dense.innerHTML=icon(smaller?'minus':'plus')+'<span class="steps" aria-hidden="true">'+steps.join('')+'</span>'
+    dense.innerHTML=icon(smaller?'minus':'plus')
+    dense.style.setProperty('--progress',(scale+1)/(last+1))
     const change=smaller?'Уменьшить фотографии':'Увеличить фотографии'
     const label=change+'. '+(!next?'Общий вид':next===2?'По одной вещи в ряду':!isSmall&&pane==='grid'?'По три вещи в ряду':'По две вещи в ряду')
     dense.title=label; dense.setAttribute('aria-label',label)
@@ -128,7 +128,7 @@ function catalog(){
   }
   main.innerHTML=`<h1 class="sr">${brand}</h1><div class="shop ${pane} scale-${scale} ${filter}">
   ${pane==='index'?'':`<div class="rack">${set.map(p=>productLink(p,pane,isSmall,scale===last)).join('')}</div>`}
-  ${pane==='grid'?'':`<section class="index" aria-label="Список с ценами и размерами">${set.map(indexItem).join('')}</section>`}
+  ${pane==='grid'?'':`<section class="index" aria-label="Список с ценами и размерами"><div class="lines">${set.map(indexItem).join('')}</div></section>`}
   </div>`
   function update(opts,control,shrinking=false){
     const before=photoPositions()
@@ -138,7 +138,7 @@ function catalog(){
     history.replaceState({...history.state,shrinking},'',homeUrl(opts))
     catalog()
     control.focus({preventScroll:true})
-    const item=anchor&&$('.item[data-id="'+anchor.dataset.id+'"]',main)
+    const item=anchor&&!(pane==='both'&&opts.zoom===0)&&$('.item[data-id="'+anchor.dataset.id+'"]',main)
     if(item)window.scrollBy(0,item.getBoundingClientRect().top-bar-8)
     else window.scrollTo(0,0)
     if(listTop&&$('.both .index'))$('.both .index').scrollTop=listTop
@@ -146,6 +146,8 @@ function catalog(){
   }
   main.querySelectorAll('.entry').forEach(el=>{
     const p=byId.get(el.dataset.id)
+    // Keep a product on its numbered line when another product is filtered out.
+    if(pane==='both')el.style.gridRow=number(p)
     purchase(p,$('.buy',el),false)
   })
   const mark=id=>main.querySelectorAll('[data-id]').forEach(n=>n.classList.toggle('match',n.dataset.id===id))
@@ -321,7 +323,7 @@ function populate(feedback=''){
       </div>
     </div>`
   }).join('')+(cart.length?`<p class="total">Итого <span>${price(total.price)}</span></p>
-    <p class="notice">Оставьте заявку, и менеджер свяжется с вами. Платить на сайте не нужно.</p>`:'<p class="empty">Корзина пуста</p>')+
+    <p class="notice">Менеджер свяжется с вами и уточнит детали заказа.</p>`:'<p class="empty">Корзина пуста</p>')+
     `<p class="issue">${warning}</p>`+(cart.length?
       '<button class="primary" data-apply><span>Оставить заявку</span></button><button class="under" data-close><span>Продолжить выбор</span></button>':
       '<button class="primary" data-close><span>Продолжить выбор</span></button>')
@@ -366,7 +368,7 @@ window.addEventListener('storage',event=>{
 readCart()
 bagText()
 
-let flushFrame=()=>{}
+let flushDetail=()=>{}
 function gallery(p, firstFrame) {
   const panel = $('.gallery')
   const pic = $('.view-photo img', panel)
@@ -383,18 +385,24 @@ function gallery(p, firstFrame) {
   const large = $('.large', viewer)
   const zoom = $('.zoom', viewer)
   let frame = firstFrame
-  // Don't exhaust WebKit's history limit when an arrow is held down.
-  let timer
-  let dirty=false, lastWrite=-Infinity, burst=0
-  flushFrame=()=>{
+  // Photos and disclosure share one history entry. Commit ordinary changes
+  // immediately, but coalesce rapid repeats to stay within WebKit's limit.
+  const spec=$('#spec')
+  let timer, lastWrite=-Infinity, burst=0
+  const changed=()=>(history.state?.frame??firstFrame)!==frame||!!history.state?.expanded!==!spec.hidden
+  flushDetail=()=>{
     clearTimeout(timer)
-    if(dirty&&panel.isConnected&&history.state?.frame!==frame){
-      history.replaceState({...history.state,frame},'')
-      const now=performance.now()
-      burst=now-lastWrite>1000?1:burst+1
-      lastWrite=now
-    }
-    dirty=false
+    if(!panel.isConnected||!changed())return
+    history.replaceState({...history.state,frame,expanded:!spec.hidden},'')
+    const now=performance.now()
+    burst=now-lastWrite>1000?1:burst+1
+    lastWrite=now
+  }
+  function saveDetail(){
+    clearTimeout(timer)
+    if(!changed())return
+    if(burst<3||performance.now()-lastWrite>=350)flushDetail()
+    else timer=setTimeout(flushDetail,230)
   }
   function magnify(on) {
     zoom.setAttribute('aria-pressed', on)
@@ -415,15 +423,7 @@ function gallery(p, firstFrame) {
       if(dots) [...dots.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(i===frame)))
     }
     if (viewer.open) magnify(false)
-    if(!save)return
-    clearTimeout(timer)
-    dirty=(history.state?.frame??firstFrame)!==frame
-    if(dirty){
-      // Record the first few deliberate changes immediately. Only coalesce
-      // sustained auto-repeat to stay under the WebKit history limit.
-      if(burst<3||performance.now()-lastWrite>=350)flushFrame()
-      else timer=setTimeout(flushFrame,230)
-    }
+    if(save)saveDetail()
   }
   // Opposite faces, macro details and a portrait have different aspect ratios.
   // Reserve the same stage and leave each photograph uncropped.
@@ -483,6 +483,7 @@ function gallery(p, firstFrame) {
   // Native dialog focus restoration is synchronous. Do not steal focus
   // from a radio button if the customer has already moved on.
   viewer.onclose = () => { if (!viewer.open) magnify(false) }
+  return saveDetail
 }
 
 
@@ -545,15 +546,17 @@ function detail(p,state){
     ${scene?`<div hidden class="scene"><img class="portrait" data-src="${src(p,rug(p)?1:0)}" alt="${e(p.photos[rug(p)?1:0])}">${print<0?'':`<div class="type-crop"><img data-src="${src(p,print)}" alt="${e(p.photos[print])}"></div>`}</div>`:''}
     <section class="details">
       <div class="heading"><h1>${num(p)} ${e(caption(p))}</h1>${prices(p)}</div>
+      <div id="spec" tabindex="-1" hidden>
+        ${note?`<p>${e(note)}</p>`:''}${p.detail?`<p>${e(p.detail)}.</p>`:''}
+        ${inscription?`<p>${e(inscription)}</p>`:''}
+      </div>
       <div class="purchase"></div>
       <div class="small-links">
-        <button class="facts" aria-expanded="false" aria-controls="spec"><span>Подробнее</span></button>
+        <button class="facts" aria-expanded="false" aria-controls="spec terms"><span>Подробнее</span></button>
         ${related.length?`<nav aria-label="Цвет">${related.map(x=>`<a href="${href(x)}" data-sibling ${x===p?'aria-current="page"':''}><span>${tone(x)}</span></a>`).join('')}</nav>`:''}
       </div>
-      <div id="spec" tabindex="-1" hidden>
-      ${note?`<p>${e(note)}</p>`:''}${p.detail?`<p>${e(p.detail)}.</p>`:''}
-      ${inscription?`<p>${e(inscription)}</p>`:''}
-      <a href="${home}shipping-payment/">${docs['shipping-payment'].title}</a> · <a href="${home}return/">Возврат</a>
+      <div id="terms" hidden>
+        <a href="${home}shipping-payment/">${docs['shipping-payment'].title}</a><a href="${home}return/">Возврат</a>
       </div>
     </section></article>`
   purchase(p,$('.purchase'),true)
@@ -584,19 +587,36 @@ function detail(p,state){
     reveal($('.detail>:is(.gallery,.sheet,.scene):not([hidden])'))
   }
   reflect(state.mode||q.get('mode'))
-  gallery(p,state.frame??cover(p))
-  if(state.expanded){$('#spec').hidden=false;$('.facts').setAttribute('aria-expanded','true')}
-  $('.facts').onclick=ev=>{
-    const spec=$('#spec')
-    spec.hidden=!spec.hidden
-    ev.currentTarget.setAttribute('aria-expanded',!spec.hidden)
-    history.replaceState({...history.state,expanded:!spec.hidden},'')
+  const saveDetail=gallery(p,state.frame??cover(p))
+  const facts=$('.facts'), spec=$('#spec'), terms=$('#terms')
+  function expand(show){
+    spec.hidden=terms.hidden=!show
+    facts.setAttribute('aria-expanded',show)
+    $('span',facts).textContent=show?'Свернуть':'Подробнее'
+  }
+  expand(!!state.expanded)
+  facts.onclick=()=>{
+    expand(spec.hidden)
+    saveDetail()
     if(!spec.hidden){
       reveal(spec,4)
-      spec.scrollIntoView({block:'nearest'})
-      const rect=ev.currentTarget.getBoundingClientRect()
-      if(rect.bottom>innerHeight || rect.top<0)spec.focus()
-    }
+      reveal(terms,4)
+      const panel=$('.details')
+      const header=$('header')
+      const top=()=>Math.max(0,header.getBoundingClientRect().bottom)
+      const tall=panel.offsetHeight+15>innerHeight-top()
+      // When only service links are revealed, keep their toggle in view.
+      const content=spec.offsetHeight>0
+      const region=tall&&!content?terms:panel
+      region.scrollIntoView({block:tall&&content?'start':'nearest'})
+      const rect=facts.getBoundingClientRect()
+      if(rect.top<top()||rect.bottom>innerHeight){
+        if(content){
+          spec.focus({preventScroll:true})
+          spec.scrollIntoView({block:'nearest'})
+        }else facts.scrollIntoView({block:'nearest'})
+      }
+    }else facts.scrollIntoView({block:'nearest'})
   }
 }
 // If one rendition is missing, use the same angle at another resolution.
@@ -680,7 +700,7 @@ function restore(state){
   scrollTo(0,state.scroll||0)
   let focus
   if(state.sourceLink){
-    const block=state.fromDetails?$('#spec'):$('footer')
+    const block=state.fromDetails?$('#terms'):$('footer')
     if(block)focus=[...block.querySelectorAll('a')].find(link=>link.getAttribute('href')===state.sourceLink)
   }
   if(!focus&&state.focused){
@@ -752,7 +772,7 @@ document.addEventListener('click',ev=>{
   if(!dest?.startsWith(home))return
   ev.preventDefault()
   dialog?.close()
-  flushFrame()
+  flushDetail()
   const prev={...history.state,...position()}
   if(onIndex()){
     prev.focused=link.closest('[data-id]')?.dataset.id
@@ -764,12 +784,13 @@ document.addEventListener('click',ev=>{
     if(!link.matches('[data-filter]')){scrollTo(0,0);main.focus({preventScroll:true})}
     return
   }
-  prev.sourceLink=link.closest('#spec,footer')?dest:null
-  prev.fromDetails=!!link.closest('#spec')
+  prev.sourceLink=link.closest('#terms,footer')?dest:null
+  prev.fromDetails=!!link.closest('#terms')
   history.replaceState(prev,'')
   const sibling=link.hasAttribute('data-sibling')
   const state={home:prev.home,inFlow:true,source:address()}
   if(onIndex()&&catalogFrames.has(prev.focused))state.frame=catalogFrames.get(prev.focused)
+  if(link.hasAttribute('data-filter')&&$('.both .index'))state.listScroll=prev.listScroll
   if(link.hasAttribute('data-filter')||link.matches('.sign,[data-return],.missing a')){
     state.home=null
     state.inFlow=false
@@ -807,8 +828,7 @@ document.addEventListener('keydown',ev=>{
   const expanded=$('.facts[aria-expanded=true]')
   if(expanded){
     expanded.click()
-    expanded.focus()
-    expanded.scrollIntoView({block:'nearest'})
+    expanded.focus({preventScroll:true})
     return
   }
   $('.back').click()
