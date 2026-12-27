@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 16 16">
+<style>@media(prefers-color-scheme:dark){path:last-of-type{fill:#ffbe58}}</style>
+<path fill="#670e18" d="M1 1h14v14H1z"/>
+<path fill="#ffbe58" d="M2 2h12v12H2z"/>
+<path fill="#9d1c20" d="M3 3h10v10H3z"/>
+<path fill="#ffda81" d="M4 4h1v1H4zm7 0h1v1h-1zM4 11h1v1H4zm7 0h1v1h-1zM7 4h2v1h1v1h1v1h1v2h-1v1h-1v1H9v1H7v-1H6v-1H5V9H4V7h1V6h1V5h1z"/>
+<path fill="#461224" d="M7 6h2v1h1v2H9v1H7V9H6V7h1z"/>
+<path fill="#a73620" d="M2 0h2v1H2zm3 0h2v1H5zm4 0h2v1H9zm3 0h2v1h-2zM2 15h2v1H2zm3 0h2v1H5zm4 0h2v1H9zm3 0h2v1h-2z"/>
+</svg>

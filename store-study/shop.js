@@ -337,7 +337,7 @@ function populate(feedback=''){
       </div>
     </div>`
   }).join('')+(cart.length?`<p class="total">Итого <span>${price(total.price)}</span></p>
-    <p class="notice">${basket.hasAttribute('data-test-form')?'Сумма указана без учёта доставки.':'Менеджер свяжется с вами и уточнит детали заказа.'}</p>`:'<p class="empty">Корзина пуста</p>')+
+    <p class="notice">${basket.hasAttribute('data-test-form')?'Сумма указана без учёта доставки.':'Стоимость доставки и детали заявки вы обсудите с менеджером.'}</p>`:'<p class="empty">Корзина пуста</p>')+
     `<p class="issue">${warning}</p>`+(cart.length?
       '<button class="primary" data-apply><span>Оставить заявку</span></button><button class="under" data-close><span>Продолжить выбор</span></button>':
       '<button class="primary" data-close><span>Продолжить выбор</span></button>')

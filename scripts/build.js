@@ -13,7 +13,7 @@ const out = 'dist'
 rmSync(out, { recursive: true, force: true })
 if (forPages) {
   // Only runtime files. Study notes, references and screenshots stay local.
-  for (const file of ['images', 'favicon.png']) {
+  for (const file of ['images', 'merch.svg', 'merch.png']) {
     cpSync(join('public', file), join(out, file), { recursive: true })
   }
   for (const file of ['store-study/fonts', 'store-study/content.js', 'store-study/theme.js',

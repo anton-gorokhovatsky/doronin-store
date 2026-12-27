@@ -43,19 +43,29 @@ test('На Pages сохранены прежние точки входа, лок
       if (slug === 'shipping-payment') {
         assert.match(docs[slug].html, /«Оставить заявку»/)
         assert.match(docs[slug].html, /Менеджер проверит наличие вещей/)
-        assert.match(docs[slug].html, /Яндекс Маркета/)
+        assert.match(docs[slug].html, /Яндекс\sМаркета/)
       }
       if (route === pagePath(slug)) assert.ok(main(html).includes(docs[slug].html), slug)
     }
   }
 })
 
-test('Срок возврата общий для оферты и памятки, согласие читается отдельно от политики', () => {
-  const doc = slug => main(deployed.get(pagePath(slug))).replaceAll('\u00a0',' ')
-  for (const slug of ['return','oferta']) {
-    assert.match(doc(slug),/не позднее чем через десять дней со дня, когда вы потребовали возврата денег/)
-    assert.doesNotMatch(doc(slug),/рабочих дней|Номер банковской карты|оплачен картой на сайте/)
+test('Прежняя ссылка ведёт к условиям заявки, решение о покупке принимается отдельно', () => {
+  const terms = deployed.get(pagePath('oferta'))
+  assert.equal(heading(terms), 'Условия подачи заявки')
+  assert.match(main(terms), /не\sобязывает вас к\sпокупке/)
+  assert.match(main(terms), /Менеджер проверит наличие вещей и\sсвяжется с\sвами/)
+  assert.ok(terms.includes('property="og:title" content="Условия подачи заявки — '))
+  assert.ok(main(terms).includes('href="' + homePath + 'shipping-payment/"'))
+  for (const [route, html] of pages) {
+    assert.doesNotMatch(html, /публичная\s+оферта|принятие\s+оферты|как\s+оформить\s+заказ|договор\s+заключён|оплатить\s+заказ/iu, route)
   }
+})
+
+test('Условия возврата относятся к покупке, согласие читается отдельно от политики', () => {
+  const doc = slug => main(deployed.get(pagePath(slug))).replaceAll('\u00a0',' ')
+  assert.match(doc('return'), /не позднее чем через десять дней со дня, когда вы потребовали возврата денег/)
+  assert.doesNotMatch(doc('return'), /рабочих дней|Номер банковской карты|оплачен картой на сайте/)
   assert.ok(doc('oferta').includes('href="' + homePath + 'return/"'))
   assert.ok(doc('policy').includes('href="' + homePath + 'consent/"'))
   assert.ok(doc('consent').includes('href="' + homePath + 'policy/"'))
@@ -85,6 +95,16 @@ test('Страница 404 содержит самостоятельную сс�
   assert.equal(link?.[1], homePath)
   assert.equal(link[2].replace(/<[^>]+>/g, ''), 'К витрине')
   assert.doesNotMatch(missing, /rel="canonical"|property="og:url"|store-study\/shop\.js/)
+})
+
+test('Один адаптивный значок и запасной PNG доступны со всех страниц, включая 404', () => {
+  for (const [route, html] of pages) {
+    const icons = Array.from(html.matchAll(/<link rel="icon" [^>]*href="([^"]+)"/g), m => m[1])
+    assert.deepEqual(icons, [homePath + 'merch.png', homePath + 'merch.svg'], route)
+  }
+  assert.match(readFileSync('public/merch.svg', 'utf8'), /prefers-color-scheme:\s*dark/)
+  const png = readFileSync('public/merch.png')
+  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)], [96,96])
 })
 
 test('На Pages нет посторонних скриптов и ссылок на локальные материалы разработки', () => {

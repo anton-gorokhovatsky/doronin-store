@@ -58,7 +58,7 @@ export function application({basket,heading,home,receiver,getCart,complete,showC
   }
   function showReceipt(id){
     const title=testForm?'Тестовая заявка отправлена':'Заявка отправлена'
-    const note=testForm?'':'Менеджер свяжется с вами, чтобы уточнить детали заказа.'
+    const note=testForm?'':'Менеджер свяжется с вами, чтобы обсудить детали заявки.'
     panel.innerHTML=heading(title,'request','Закрыть')+`
       <p class="receipt">Номер заявки <strong>${id}</strong></p>
       ${note?`<p>${note}</p>`:''}
@@ -83,7 +83,7 @@ export function application({basket,heading,home,receiver,getCart,complete,showC
         ${testForm?'<p class="notice">В этой форме указывайте только вымышленные данные.</p>':''}
         ${fields.map(control).join('')}
         <input hidden name="website" autocomplete="off" tabindex="-1">
-        ${testForm?'':'<p class="notice">Менеджер свяжется с вами и уточнит сумму с учётом доставки.</p>'}
+        ${testForm?'':'<p class="notice">Менеджер проверит наличие вещей и свяжется с вами.</p>'}
         <div class="consent"><input type="checkbox" id="consent" name="consent" required aria-describedby="error-consent">
           <label for="consent">Даю согласие на обработку персональных данных</label>
           <p class="issue" id="error-consent"></p>

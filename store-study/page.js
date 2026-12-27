@@ -67,7 +67,8 @@ function shell({assets, documents, entry = '', preview = false, missing = false,
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; ${policy}; form-action 'none'; base-uri 'none'">
 <title>${missing ? notFound+' — '+brand : escape(info.title)}</title>
 ${missing||preview?'':metadata(info,path)}
-<link rel="icon" href="${assets}favicon.png">
+<link rel="icon" type="image/png" sizes="96x96" href="${assets}merch.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="${assets}merch.svg">
 ${theme}
 ${style}
 </head><body>
