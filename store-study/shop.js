@@ -1,6 +1,6 @@
 import {application,cartFingerprint} from './application.js'
 import {bindTurn,hintTurns,previewTurn,stopTurn,leaveCatalog,reveal,photoPositions,movePhotos} from './motion.js'
-import {order,ink,rug,tone,caption,price,pageInfo,brand,notFound} from './content.js'
+import {order,ink,rug,tone,caption,price,pageInfo,brand,homeSign,notFound} from './content.js'
 import {products,shirtPrint,cover} from '../src/data/catalog.js'
 import {byId,available,parseCart,totals,changeCount,lineKey,cartStorageKey} from '../src/scripts/model.js'
 
@@ -25,15 +25,25 @@ function prices(p){
   return `<span class="price">${current}${old ? ` <span class="sr">вместо </span><s>${old}</s>` : ''}</span>`
 }
 const src = (p,i,thumb=false) => assets+'images/'+p.id+'/'+(i+1)+(thumb && !rug(p) ? '-small':'')+'.webp'
-const paths={back:'M21 12H4M11 5l-7 7 7 7',prev:'M15.5 5.5 9 12l6.5 6.5',next:'M8.5 5.5 15 12l-6.5 6.5',plus:'M4 12h16M12 4v16',minus:'M4 12h16',
-  close:'M5 5 19 19M5 19 19 5',list:'M4 7h16M4 12h16M4 17h16',bag:'M6 9h12l1 10-1 1H6l-1-1zM9 9V7a3 3 0 0 1 6 0v2',
+const bagOutline='M6 9h12l1 10-1 1H6l-1-1zM9 9V7a3 3 0 0 1 6 0v2'
+const paths={
+  back:'M21 12H4M11 5l-7 7 7 7',
+  prev:'M15.5 5.5 9 12l6.5 6.5',next:'M8.5 5.5 15 12l-6.5 6.5',
+  plus:'M4 12h16M12 4v16',minus:'M4 12h16',close:'M5 5 19 19M5 19 19 5',
+  list:'M4 7h16M4 12h16M4 17h16',
   grid:'M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z',
-  add:'M5 8h14l1 12-1 1H5l-1-1zM9 8V6a3 3 0 0 1 6 0v2M12 11v7m-3.5-3.5h7'}
-const icon = key => `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`
-const arrow = (name='next')=>icon(name)
+  bag:bagOutline,add:bagOutline+'M12 11.5v6M9 14.5h6',
+}
+function icon(key){
+  const shape=key==='theme'
+    ? '<circle cx="12" cy="12" r="6.5"/><path fill="currentColor" fill-opacity=".55" stroke="none" d="M12 5.5a6.5 6.5 0 0 0 0 13Z"/>'
+    : `<path d="${paths[key]}"/>`
+  return `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">${shape}</svg>`
+}
 const close = (name,overlay=false) => `<button class="icon close${overlay?' glass':''}" data-close aria-label="${name}">${icon('close')}</button>`
 bag.insertAdjacentHTML('beforeend',icon('bag'))
 $('.back').innerHTML=icon('back')
+$('.theme').innerHTML=icon('theme')
 $('.density').innerHTML=icon('plus')
 const number = p => String(order.indexOf(p)+1).padStart(2,'0')
 const fitName={Ж:'Женский',М:'Мужской'}
@@ -330,9 +340,9 @@ function populate(feedback=''){
     const name=e([caption(p),row.fit&&fitName[row.fit].toLowerCase()+' крой',row.size&&'размер '+row.size].filter(Boolean).join(', '))
     return `<div class="order" data-row="${i}" data-key="${e(lineKey(row))}">${line(p,row,price(p.price*row.count))}
       <div class="adjust">
-        <button data-change="-1" aria-label="Уменьшить количество. ${name}" ${row.count===1?'disabled':''}><span>−</span></button>
+        <button data-change="-1" aria-label="Уменьшить количество. ${name}" ${row.count===1?'disabled':''}>${icon('minus')}</button>
         <span>${row.count}</span>
-        <button data-change="1" aria-label="Увеличить количество. ${name}" ${row.count===99?'disabled':''}><span>+</span></button>
+        <button data-change="1" aria-label="Увеличить количество. ${name}" ${row.count===99?'disabled':''}>${icon('plus')}</button>
         <button data-change="remove" aria-label="Удалить. ${name}"><span>Удалить</span></button>
       </div>
     </div>`
@@ -389,9 +399,9 @@ function gallery(p, firstFrame) {
   const count = p.photos.length
   const patterned = p.turntable
   const arrows = `<div class="pager">
-    <button class="icon" data-step="-1" aria-label="Предыдущее фото">${arrow('prev')}</button>
+    <button class="icon" data-step="-1" aria-label="Предыдущее фото">${icon('prev')}</button>
     <output aria-live="polite"></output>
-    <button class="icon" data-step="1" aria-label="Следующее фото">${arrow()}</button>
+    <button class="icon" data-step="1" aria-label="Следующее фото">${icon('next')}</button>
   </div>`
   $('.nav-photo', panel).innerHTML = arrows
   viewer.innerHTML = close('Закрыть фотографию',true) +
@@ -740,6 +750,8 @@ function render(){
   const p=current()
   const doc=docs[path.slice(1,-1)]
   const isShop=onIndex()
+  const sign=$('footer .sign')
+  if(sign.hasAttribute('aria-current')!==isShop)sign.outerHTML=homeSign(home,isShop)
   const missing=!isShop&&!p&&!doc?.html
   if(!missing){
     // Normalize old links only after matching to a known path.

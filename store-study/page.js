@@ -1,11 +1,10 @@
 import { homePath, pagePath } from '../src/scripts/model.js'
 import { escape, email } from '../src/components.js'
 import { documentSlugs } from '../src/pages.js'
-import { order, caption, brand, pageInfo, notFound, price } from './content.js'
+import { order, caption, brand, homeSign, pageInfo, notFound, price } from './content.js'
 
 const origin='https://anton-gorokhovatsky.github.io'
 const receiver='https://script.google.com/macros/s/AKfycbziw594Ai9PwG1KWGdJMoMqmAbQfqw1nbKzUpjAhcRTDqIUdi5dRuzMenNzEK6VQe1bKA/exec'
-const signature='Доронин в деле'
 const author='https://gorokhovatsky.tech/?point=doronin'
 // The text-only credit uses the component's ordinary link. Loading the
 // animated mark solely to hide it would add a cross-origin dependency.
@@ -77,16 +76,14 @@ ${style}
 <div class="leads">
 <button class="density icon"></button>
 <a class="back icon" href="${home}" data-return aria-label="К витрине" hidden></a>
-<button class="theme icon" aria-label="Тёмная тема" aria-pressed="false">
-<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="currentColor" d="M12 4a8 8 0 0 0 0 16Z"/></svg>
-</button>
+<button class="theme icon" aria-label="Тёмная тема" aria-pressed="false"></button>
 </div>
 <nav class="categories" aria-label="Каталог"></nav>
 <div class="tools"><button class="layout icon" aria-label="Список"></button><button class="bag icon" aria-haspopup="dialog"><span class="counter"></span></button></div>
 </header>
 <main id="main" tabindex="-1">${missing?errorPage:fallback(product,doc,home)}</main>
-<footer><nav><a class="sign" href="${home}" aria-label="${signature}. К витрине">${signature}</a> ${links} <a href="mailto:${email}" title="${email}">Написать письмо</a>
-<ag-signature href="${author}" role-label="Дизайн и разработка"><a href="${author}" rel="author">Дизайн и разработка · Антон Гороховатский</a></ag-signature>
+<footer><nav>${homeSign(home,!missing&&path==='/')} ${links} <a href="mailto:${email}" title="${email}">Написать письмо</a>
+<ag-signature href="${author}" role-label="Дизайн и разработка"><a href="${author}" rel="author">Дизайн и разработка — Антон Гороховатский</a></ag-signature>
 </nav></footer>
 ${missing?'':`<dialog id="basket" class="glass" aria-labelledby="basket-title"${!preview&&receiver?` data-receiver="${receiver}"`:''}${origin.endsWith('.github.io')?' data-test-form':''}>
 <div class="basket-content"></div>

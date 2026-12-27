@@ -9,6 +9,12 @@ export const caption=p=>p.id.startsWith('tank-')?p.label[0].toUpperCase()+p.labe
 
 export const price=n=>n.toLocaleString('ru-RU')+' ₽'
 export const brand='Магазин мерча Виктора Доронина'
+export function homeSign(home, isCatalog) {
+  const name='Доронин в деле'
+  return isCatalog
+    ? `<span class="sign" aria-current="page">${name}</span>`
+    : `<a class="sign" href="${home}" aria-label="${name}. К витрине">${name}</a>`
+}
 export const notFound='Страница не найдена'
 const descriptions={
   '/shipping-payment/':'Как оставить заявку, указать адрес пункта выдачи Яндекс Маркета и узнать стоимость доставки.',

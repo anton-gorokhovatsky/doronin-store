@@ -134,6 +134,19 @@ test('На Pages нет посторонних скриптов и ссылок 
   }
 })
 
+test('Название в подвале ведёт к витрине только со внутренних страниц и 404', () => {
+  for (const [route, html] of pages) {
+    const footer = html.match(/<footer>([\s\S]*?)<\/footer>/)[1]
+    assert.equal((footer.match(/class="sign"/g) || []).length, 1)
+    if (route === homePath) {
+      assert.match(footer, /<span class="sign" aria-current="page">Доронин в деле<\/span>/)
+      assert.ok(!footer.includes('href="' + homePath + '"'))
+    } else {
+      assert.ok(footer.includes('<a class="sign" href="' + homePath + '"'), route)
+    }
+  }
+})
+
 test('В конце подвала за почтой следует текстовая ссылка на автора', () => {
   const author = 'https://gorokhovatsky.tech/?point=doronin'
   for (const [route, html] of pages) {
@@ -144,6 +157,7 @@ test('В конце подвала за почтой следует тексто
     assert.match(signature, /^\s*<a\b[^>]*>[^<]+<\/a>\s*$/, route)
     assert.ok(signature.includes('href="' + author + '"'), route)
     assert.ok(signature.includes('rel="author"'), route)
+    assert.ok(signature.replaceAll('\u00a0', ' ').includes('Дизайн и разработка — Антон Гороховатский'), route)
   }
 })
 
